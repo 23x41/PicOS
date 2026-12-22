@@ -80,7 +80,11 @@ def games(d, name):
         wait_view(d, lambda v: v[0] and v[2] != view[2], command + " moves")
         time.sleep(2)
         shot(d, f"{name}-{command.split('/')[-1]}")
-        heard = loud(d) - before
+        # On a busy computer a game may still be loading: fire until it is heard.
+        end = time.time() + 30 * SLOW
+        while (heard := loud(d) - before) <= 1000 and time.time() < end:
+            press(d, fire)
+            time.sleep(1)
         assert heard > 1000, f"{command} is silent: {heard}"
         press(d, *leave)
         wait_view(d, lambda v: not v[0], command + " ends")

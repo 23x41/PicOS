@@ -1,13 +1,13 @@
 """picos.iso boots by itself in QEMU, as a CD and as a USB stick, and Doom runs
 there with sound."""
-import array, os, shutil, socket, subprocess, tempfile, time
+import array, os, shutil, socket, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageChops
 
 SLOW = float(os.environ.get("PICOS_SLOW", 1))  # multiplies timeouts, for a busy computer
 
-ISO = Path(__file__).resolve().parent.parent / "dist/picos.iso"
+ISO = Path(__file__).resolve().parent.parent / "dist" / ("picos-full.iso" if "full" in sys.argv[1:] else "picos.iso")
 
 
 class Machine:
