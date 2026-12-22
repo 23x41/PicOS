@@ -31,6 +31,13 @@ function picosBoot(files, frozen) {
     // v86 wants ArrayBuffers holding exactly the file, so copy out of any view.
     const image = name => ({ buffer: files[name].slice().buffer });
 
+    // Linux unpacks archives that follow each other. Only the Full edition has a second.
+    const archives = [files["overlay.cpio.gz"], files["extras.cpio.gz"] ?? new Uint8Array()];
+    const second = Math.ceil(archives[0].length / 4) * 4;
+    const initrd = new Uint8Array(second + archives[1].length);
+    initrd.set(archives[0]);
+    initrd.set(archives[1], second);
+
     // Make v86 use its plain audio player. Its default one needs an audio worklet,
     // which Chromium refuses to load on pages opened from disk.
     window.AudioWorklet = undefined;
@@ -44,7 +51,7 @@ function picosBoot(files, frozen) {
         bios: image("seabios.bin"),
         vga_bios: image("vgabios.bin"),
         bzimage: image("bzimage.bin"),
-        initrd: image("overlay.cpio.gz"),
+        initrd: { buffer: initrd.buffer },
         cmdline: "tsc=reliable mitigations=off random.trust_cpu=on picos.net=" + (network ? settings.network : "off"),
         net_device: { type: "ne2k", ...network },
         ...(frozen && { initial_state: { buffer: frozen } }),

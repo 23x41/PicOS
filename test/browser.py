@@ -1,5 +1,5 @@
 """Shared helpers: headless browsers, a local web server, and a boot check."""
-import contextlib, functools, http.server, re, sys, threading, time
+import contextlib, functools, http.server, os, re, sys, threading, time
 from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.common.action_chains import ActionChains
@@ -7,6 +7,7 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.chrome.service import Service as ChromeService
 from selenium.webdriver.firefox.service import Service as FirefoxService
 
+SLOW = float(os.environ.get("PICOS_SLOW", 1))  # multiplies every timeout, for a busy computer
 ROOT = Path(__file__).resolve().parent.parent
 SCREEN = "return window.emulator?.screen_adapter?.get_text_screen().join('\\n') ?? ''"
 STATUS = "return document.getElementById('status')?.textContent ?? ''"
@@ -30,7 +31,7 @@ def browser(name, profile=None):
         o.binary_location = "/usr/bin/firefox"
         d = webdriver.Firefox(options=o, service=FirefoxService("/usr/bin/geckodriver"))
     try:
-        d.set_page_load_timeout(45)
+        d.set_page_load_timeout(45 * SLOW)
         yield d
     finally:
         d.quit()
@@ -49,7 +50,7 @@ def server(directory):
 
 
 def wait_screen(d, wanted, timeout=30):
-    end = time.time() + timeout
+    end = time.time() + timeout * SLOW
     while time.time() < end:
         text = d.execute_script(SCREEN) or ""
         if wanted in text:
@@ -78,13 +79,13 @@ def run(d, command, timeout=30):
             + "emulator.add_listener('serial0-output-byte', b => { serialOut += String.fromCharCode(b); });";
         document.head.append(s);
     }""")
-    # The marker is split, so the shell's echo of the command does not match it.
-    d.execute_script("window.eval('serialOut = \"\"'); emulator.serial0_send(arguments[0])", f"{command}; echo EN''D:$?\n")
-    end = time.time() + timeout
+    # The markers are split, so the shell's echo of the command does not match them.
+    d.execute_script("window.eval('serialOut = \"\"'); emulator.serial0_send(arguments[0])", f"echo STA''RT; {command}; echo EN''D:$?\n")
+    end = time.time() + timeout * SLOW
     while not (m := re.search(r"END:(\d+)", out := d.execute_script("return window.eval('serialOut')"))):
         assert time.time() < end, f"{command!r} did not finish: {out[-600:]!r}"
         time.sleep(0.2)
-    return out[:m.start()].partition("\n")[2].replace("\r", "")
+    return out[:m.start()].replace("\r", "").partition("START\n")[2]
 
 
 def type_line(d, text, wanted=None, timeout=20):
@@ -115,7 +116,7 @@ return [true, new Set(p).size, h];"""
 
 
 def wait_view(d, ok, what):
-    end = time.time() + 20
+    end = time.time() + 20 * SLOW
     while not ok(v := d.execute_script(VIEW)):
         assert time.time() < end, f"{what}: {v}\n{d.execute_script(SCREEN)}"
         time.sleep(0.3)

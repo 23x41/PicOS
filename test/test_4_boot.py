@@ -2,7 +2,7 @@
 without network requests, and a damaged copy refuses to start."""
 import os, tempfile, time, zipfile
 from pathlib import Path
-from browser import ROOT, STATUS, browser, check_boot, for_each_browser, server
+from browser import ROOT, SLOW, STATUS, browser, check_boot, for_each_browser, server
 
 tmp = tempfile.TemporaryDirectory()
 site = Path(tmp.name)
@@ -32,7 +32,7 @@ def check(name):
                     d.save_screenshot(f"{os.environ["SHOTS"]}/{name}-{how[:4]}.png")
 
                 d.get(base + "/damaged.html")
-                end = time.time() + 20
+                end = time.time() + 20 * SLOW
                 while "damaged" not in (status := d.execute_script(STATUS)) and time.time() < end:
                     time.sleep(0.2)
                 assert "bzimage.bin is damaged" in status, status

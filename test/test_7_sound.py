@@ -53,12 +53,11 @@ def check(name):
             assert rate == 22050, rate
             return loudness(samples), len(samples) / 2 / rate / took
 
-        music, pace = play("-nosfx", False)
-        effects, _ = play("-nomusic", True)
-        silence, _ = play("-nomusic", False)
-        report = f"music {music:.0f}, effects {effects:.0f}, silence {silence:.0f}, pace {pace:.2f}"
+        (music, *paces), (effects, *more), (silence, *most) = play("-nosfx", False), play("-nomusic", True), play("-nomusic", False)
+        paces += more + most
+        report = f"music {music:.0f}, effects {effects:.0f}, silence {silence:.0f}, pace " + " ".join(f"{p:.2f}" for p in paces)
         assert music > 100 and effects > 100 and silence < 20, report
-        assert 0.85 < pace < 1.15, report
+        assert all(0.85 < p < 1.15 for p in paces), report
     return f"PASS sound, {name}: {report}"
 
 

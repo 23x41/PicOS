@@ -1,0 +1,8 @@
+#!/bin/sh
+# Plays LibreQuake. Settings and saved games go to /mnt/quake, which lasts.
+# With Quake's own data in /mnt/quake/id1 (pak0.pak, pak1.pak), that is played instead.
+mkdir -p /mnt/quake
+data=/usr/share/quake
+[ -f /mnt/quake/id1/pak0.pak ] && data=/mnt/quake
+export HOME=/mnt/quake QUAKE_SOUND_SPEED=22050
+exec /usr/lib/picos/quake -basedir $data -mem 48 "$@" > /tmp/quake.log 2>&1

@@ -5,6 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageChops
 
+SLOW = float(os.environ.get("PICOS_SLOW", 1))  # multiplies timeouts, for a busy computer
+
 ISO = Path(__file__).resolve().parent.parent / "dist/picos.iso"
 
 
@@ -19,7 +21,7 @@ class Machine:
         self.serial = self.connect("serial") if serial else None
 
     def connect(self, name):
-        end = time.time() + 10
+        end = time.time() + 10 * SLOW
         while True:
             s = socket.socket(socket.AF_UNIX)
             try:
@@ -31,7 +33,7 @@ class Machine:
                 time.sleep(0.1)
 
     def wait_serial(self, wanted, timeout=50):
-        text, end = "", time.time() + timeout
+        text, end = "", time.time() + timeout * SLOW
         while wanted not in text:
             assert time.time() < end, f"{wanted!r} never came: {text[-1500:]}"
             try:
@@ -81,7 +83,10 @@ def cd():
             m.serial.sendall(b"uname -s; expr 1800 - 36; mount | grep -c 9p\n")
             text = m.wait_serial("1764")
             assert "Linux" in text, text
-            m.screen("text")
+            time.sleep(2)
+            m.screen("menu")
+            m.type("q")  # leave the menu for the shell
+            time.sleep(1)
             m.type("clear\n")
             time.sleep(1)
             before = m.screen("clear").crop((0, 0, 720, 16))

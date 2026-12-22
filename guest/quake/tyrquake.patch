@@ -1,0 +1,25 @@
+--- a/common/snd_dma.c
++++ b/common/snd_dma.c
+@@ -280,6 +280,8 @@
+ S_ClearOverflow()
+ {
+     S_StopAllSounds(true);
++    if (!known_sfx)
++        return; /* no sound device, or -nosound */
+     struct known_sfx *known = known_sfx->overflow;
+ 
+     while (known) {
+--- a/NQ/host.c
++++ b/NQ/host.c
+@@ -647,8 +647,10 @@
+      * Decide the simulation time. Don't run too fast, or packets will flood
+      * out.
+      */
+-    if (!Host_FilterTime(time))
++    if (!Host_FilterTime(time)) {
++	Sys_Sleep();
+ 	return;
++    }
+ 
+     /* get new key events */
+     Sys_SendKeyEvents();

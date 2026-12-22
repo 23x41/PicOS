@@ -1,0 +1,3 @@
+#!/bin/sh
+# Freedoom: free levels, monsters and music for the Doom engine.
+DOOM_FOLDER=/mnt/freedoom exec doom -iwad /usr/share/doom/freedoom1.wad "$@"

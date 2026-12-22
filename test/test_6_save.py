@@ -3,7 +3,7 @@ import os, tempfile, time
 from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
-from browser import ROOT, browser, for_each_browser, press, wait_screen, wait_shell, wait_view
+from browser import ROOT, SLOW, browser, for_each_browser, press, wait_screen, wait_shell, wait_view
 
 IDLE = "return !picosStore.timer && !picosStore.busy"
 
@@ -38,7 +38,7 @@ def check(name):
             press(d, Keys.F10, "y")
             wait_view(d, lambda v: not v[0], "back to text")
             saved = md5(d)
-            end = time.time() + 10
+            end = time.time() + 10 * SLOW
             while not d.execute_script(IDLE):
                 assert time.time() < end, "never finished saving"
                 time.sleep(0.1)

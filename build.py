@@ -10,7 +10,7 @@ The page ends in <plaintext>, so a browser reads everything after it as one
 text node. The loader turns that text back into bytes. HTML parsing folds CR
 and CRLF into LF, so the page carries a table saying what each LF really was.
 """
-import base64, gzip, hashlib, io, json, re, struct, subprocess, tempfile, zipfile, zlib
+import base64, gzip, hashlib, io, json, re, struct, subprocess, sys, tempfile, zipfile, zlib
 from pathlib import Path
 
 from PIL import GifImagePlugin, Image
@@ -33,6 +33,20 @@ OVERLAY = [
     ("usr/sbin/network", "guest/network", 0o755),
     ("usr/bin/doom", "guest/doom/doom", 0o755),
     ("usr/share/doom/doom1.wad", "guest/doom/doom1.wad", 0o644),
+]
+# The Full edition adds these from guest/build-extras.sh, with the libraries they need...
+EXTRA_PROGRAMS = ["usr/bin/" + name for name in (
+    "git git-receive-pack git-upload-pack gnuchess htop irssi links mc mcedit mcview micropython mpg123 nano "
+    "scp sqlite3 ssh dropbearkey tmux").split()]
+EXTRA_DATA = ["usr/lib/mpg123", "usr/libexec/mc", "usr/share/mc", "etc/mc", "usr/share/irssi/themes", "usr/share/terminfo",
+              "usr/share/gnuchess", "etc/ssl"]
+# ...and the big games, from guest/build-games.sh.
+EXTRA_GAMES = [
+    ("usr/bin/quake", "guest/quake/launch", 0o755),
+    ("usr/lib/picos/quake", "guest/quake/build/quake", 0o755),
+    ("usr/share/quake/id1/pak0.pak", "guest/build/data/pak0.pak", 0o644),
+    ("usr/bin/freedoom", "guest/doom/freedoom", 0o755),
+    ("usr/share/doom/freedoom1.wad", "guest/build/data/freedoom1.wad", 0o644),
 ]
 BOOTLOADER = ["isolinux.bin", "ldlinux.c32", "isohdpfx.bin"]
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -73,7 +87,9 @@ def make_zip(parts, offset):
 
 
 def make_cpio(files):
-    """An initramfs that Linux unpacks over the one built into the kernel."""
+    """An initramfs that Linux unpacks over the one built into the kernel.
+
+    A file's data may also be a string: then it is a symbolic link to there."""
     out = bytearray()
 
     def add(name, mode, data=b"", links=1):
@@ -91,12 +107,51 @@ def make_cpio(files):
             if parent not in made:
                 made.add(parent)
                 add(str(parent), 0o040755, links=2)
-        add(path, 0o100000 | mode, data)
+        if isinstance(data, str):
+            add(path, 0o120777, data.encode())
+        else:
+            add(path, 0o100000 | mode, data)
     add("TRAILER!!!", 0)
     return bytes(out)
 
 
-def load_parts():
+def extra_files():
+    """What the Full edition adds, as (path in Linux, data or link target, mode)."""
+    top = ROOT / "guest/build/extras/target"
+    found = {}
+
+    def take(path):
+        path = Path(path)
+        file = top / path
+        if str(path) in found:
+            return
+        if file.is_symlink():
+            target = str(file.readlink())
+            found[str(path)] = target, 0o777
+            where = Path(target.lstrip("/")) if target.startswith("/") else path.parent / target
+            take(file.resolve().relative_to(top.resolve()) if where.name else where)
+        elif file.is_dir():
+            for inside in sorted(file.iterdir()):
+                take(path / inside.name)
+        else:
+            data = file.read_bytes()
+            found[str(path)] = data, 0o755 if file.stat().st_mode & 0o100 else 0o644
+            if data[:4] == b"\x7fELF":
+                listing = subprocess.run(["readelf", "-d", file], capture_output=True, text=True, check=True).stdout
+                for library in re.findall(r"\(NEEDED\).*\[(.*)\]", listing):
+                    if not library.startswith(("libc.so", "ld-musl")):  # the kernel's own files have these
+                        take(next(d / library for d in (Path("usr/lib"), Path("lib")) if (top / d / library).exists()))
+
+    for path in EXTRA_PROGRAMS + EXTRA_DATA:
+        take(path)
+    files = [(path, data, mode) for path, (data, mode) in sorted(found.items())]
+    # Nothing may give away whose computer this was built on.
+    for path, data, _ in files:
+        assert isinstance(data, str) or str(Path.home()).encode() not in data, f"{path} names the home folder"
+    return files + [(p, (ROOT / f).read_bytes(), m) for p, f, m in EXTRA_GAMES]
+
+
+def load_parts(full=False):
     """Everything that goes in the ZIP, by name."""
     parts = {n: (ROOT / "vendor" / n).read_bytes() for n in VENDOR + BOOTLOADER}
     for line in (ROOT / "vendor/SHA256SUMS").read_text().splitlines():
@@ -106,6 +161,8 @@ def load_parts():
         del parts[name]  # only the ISO has it, outside the ZIP
     cpio = make_cpio([(p, (ROOT / f).read_bytes(), m) for p, f, m in OVERLAY])
     parts["overlay.cpio.gz"] = gzip.compress(cpio, 9, mtime=0)
+    if full:
+        parts["extras.cpio.gz"] = gzip.compress(make_cpio(extra_files()), 9, mtime=0)
     parts["picos-relay.py"] = (ROOT / "picos-relay.py").read_bytes()
     return parts
 
@@ -245,11 +302,15 @@ def build_iso(parts):
       page.html       SHOW and the page, ending exactly on a sector boundary
       zip1, kernel    a sector ending in a ZIP header, so the kernel is also a ZIP entry
       zip2, overlay   the same for Doom and our settings
+      zip3, extras    the same for what the Full edition adds
     After the disc's end come the ZIP's other entries and its directory.
     """
     on_disc = {"bzimage.bin": "bzimage.bin", "overlay.cpio.gz": "overlay.gz"}
+    if "extras.cpio.gz" in parts:
+        on_disc["extras.cpio.gz"] = "extras.gz"
     entries = {n: zip_entry(n, d, stored=n in on_disc) for n, d in parts.items()}
-    config = "default picos\nlabel picos\n  linux /bzimage.bin\n  append initrd=/overlay.gz\n"
+    initrds = ",".join("/" + name for name in list(on_disc.values())[1:])
+    config = f"default picos\nlabel picos\n  linux /bzimage.bin\n  append initrd={initrds}\n"
 
     def sector_ending_in(header):
         return bytes(SECTOR - len(header)) + header
@@ -311,20 +372,23 @@ def build_iso(parts):
     return bytes(disc + tail)
 
 
-def build_all():
-    parts = load_parts()
+def build_all(full=False):
+    parts = load_parts(full)
+    name = "picos-full" if full else "picos"
     return {
-        "picos.png": build(parts, (ROOT / "art.png").read_bytes()),
-        "picos.gif": build_gif(parts),
-        "picos.iso": build_iso(parts),
+        name + ".png": build(parts, (ROOT / "art.png").read_bytes()),
+        name + ".gif": build_gif(parts),
+        name + ".iso": build_iso(parts),
     }
 
 
 def main():
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
-    (dist / "overlay.cpio.gz").write_bytes(load_parts()["overlay.cpio.gz"])  # for boot.html
-    for name, raw in build_all().items():
+    full = "--full" in sys.argv[1:]  # also needs guest/build-extras.sh and guest/build-games.sh
+    if not full:
+        (dist / "overlay.cpio.gz").write_bytes(load_parts()["overlay.cpio.gz"])  # for boot.html
+    for name, raw in build_all(full).items():
         (dist / name).write_bytes(raw)
         print(f"{dist / name}: {len(raw) / 1e6:.2f} MB")
 

@@ -5,7 +5,7 @@ runs of CR, LF, NUL and HTML-looking text.
 """
 import hashlib, random, sys, tempfile, time
 from pathlib import Path
-from browser import ROOT, browser, for_each_browser, server
+from browser import ROOT, SLOW, browser, for_each_browser, server
 sys.path.insert(0, str(ROOT))
 import build
 
@@ -32,7 +32,7 @@ for n, raw in files.items():
 def recovered(d, link):
     d.get("about:blank")
     d.get(link + "#test")
-    end = time.time() + 30
+    end = time.time() + 30 * SLOW
     while time.time() < end:
         got = d.execute_script(SOURCE)
         if got:

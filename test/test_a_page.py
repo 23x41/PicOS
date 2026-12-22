@@ -1,7 +1,7 @@
 """The controls around the screen: menu, settings, files in and out, freezing."""
 import time
 
-from browser import ActionChains, Keys, ROOT, browser, for_each_browser, page, press, run, server, type_line, wait_screen, wait_shell
+from browser import ActionChains, Keys, ROOT, SLOW, browser, for_each_browser, page, press, run, server, type_line, wait_screen, wait_shell
 
 DROP = """const t = new DataTransfer();
 t.items.add(new File([new Uint8Array(arguments[1])], arguments[0]));
@@ -13,7 +13,7 @@ def click(d, name):
 
 
 def wait_page(d, script, what, timeout=30):
-    end = time.time() + timeout
+    end = time.time() + timeout * SLOW
     while not (value := d.execute_script("return " + script)):
         assert time.time() < end, what
         time.sleep(0.2)

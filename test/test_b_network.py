@@ -1,7 +1,7 @@
 """Networking: between tabs, and through picos-relay.py, which guards the local network."""
 import http.server, subprocess, sys, threading, time
 
-from browser import ROOT, browser, for_each_browser, run, server, wait_shell
+from browser import ROOT, SLOW, browser, for_each_browser, run, server, wait_shell
 
 
 def start(d, url, **values):
@@ -13,7 +13,7 @@ def start(d, url, **values):
 
 
 def address(d):
-    end = time.time() + 30
+    end = time.time() + 30 * SLOW
     while not (found := run(d, "ifconfig eth0 | sed -n 's/.*addr:\\([0-9.]*\\) .*/\\1/p'").strip()):
         assert time.time() < end, "no address: " + run(d, "network; ifconfig -a")
         time.sleep(1)
