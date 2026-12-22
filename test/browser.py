@@ -1,5 +1,5 @@
 """Shared helpers: headless browsers, a local web server, and a boot check."""
-import contextlib, functools, http.server, sys, threading, time
+import contextlib, functools, http.server, re, sys, threading, time
 from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.common.action_chains import ActionChains
@@ -58,10 +58,45 @@ def wait_screen(d, wanted, timeout=30):
     raise AssertionError(f"{wanted!r} never appeared.\nstatus: {d.execute_script(STATUS)}\nscreen:\n{text}")
 
 
+def wait_shell(d, timeout=30):
+    """Wait for the menu that opens at boot, and leave it for the shell."""
+    wait_screen(d, "PicOS menu", timeout)
+    ActionChains(d, duration=20).send_keys("q").perform()
+    return wait_screen(d, "~% ")
+
+
+def page(d, script):
+    """Evaluate in the page itself: Firefox runs WebDriver scripts apart from it."""
+    return d.execute_script("return window.eval(arguments[0])", script)
+
+
+def run(d, command, timeout=30):
+    """Run a command on the guest's serial shell and return what it printed."""
+    d.execute_script("""if (!window.serialOn) {
+        const s = document.createElement("script");
+        s.textContent = "window.serialOut = ''; window.serialOn = true;"
+            + "emulator.add_listener('serial0-output-byte', b => { serialOut += String.fromCharCode(b); });";
+        document.head.append(s);
+    }""")
+    # The marker is split, so the shell's echo of the command does not match it.
+    d.execute_script("window.eval('serialOut = \"\"'); emulator.serial0_send(arguments[0])", f"{command}; echo EN''D:$?\n")
+    end = time.time() + timeout
+    while not (m := re.search(r"END:(\d+)", out := d.execute_script("return window.eval('serialOut')"))):
+        assert time.time() < end, f"{command!r} did not finish: {out[-600:]!r}"
+        time.sleep(0.2)
+    return out[:m.start()].partition("\n")[2].replace("\r", "")
+
+
+def type_line(d, text, wanted=None, timeout=20):
+    """Type a command (no shifted characters) and wait for its answer."""
+    ActionChains(d, duration=20).send_keys(text).send_keys(Keys.ENTER).perform()
+    return wait_screen(d, wanted, timeout) if wanted else None
+
+
 def check_boot(d):
     """Wait for the shell, type on the keyboard, and check what Linux answers."""
     start = time.time()
-    wait_screen(d, "~% ")
+    wait_shell(d)
     booted = time.time() - start
     # No shifted characters: WebDriver sends those without pressing Shift.
     # The typed line never contains "1764", so only real shell output matches.

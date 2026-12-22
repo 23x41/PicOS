@@ -4,3 +4,37 @@ body { margin: 0; overflow: hidden; min-height: 100vh; display: flex; align-item
 /* VGA graphics, shown at the 4:3 shape of an old monitor. v86 sets inline sizes. */
 #screen > canvas { width: min(100vw, 133.33vh) !important; height: min(75vw, 100vh) !important; image-rendering: pixelated; }
 .notice { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px; background: #7a1f2b; color: #fff; font: 14px monospace; }
+/* Settings: screen size and look */
+[data-size="1"] #screen > canvas { width: 640px !important; height: 480px !important; }
+[data-size="2"] #screen > canvas { width: 1280px !important; height: 960px !important; }
+[data-size="1"] #screen > div { font-size: 14px; }
+[data-size="2"] #screen > div { font-size: 28px; }
+[data-look="green"] #screen { filter: grayscale(1) sepia(1) hue-rotate(60deg) saturate(4); }
+[data-look="amber"] #screen { filter: grayscale(1) sepia(1) hue-rotate(-5deg) saturate(4); }
+[data-look="ice"] #screen { filter: sepia(0.5) hue-rotate(170deg) saturate(2) brightness(1.15); }
+[data-look="crt"] #screen { position: relative; filter: contrast(1.15) saturate(1.2) blur(0.4px); }
+[data-look="crt"] #screen::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(#0000 0 2px, #0005 2px 4px), radial-gradient(#0000 60%, #0008); }
+/* Controls */
+#bar { position: fixed; top: 0; left: 50%; transform: translate(-50%, -110%); transition: transform 0.2s; display: flex; gap: 4px;
+    padding: 6px; background: #1a1f38; border-radius: 0 0 8px 8px; z-index: 1; }
+#bar.show, #bar:focus-within { transform: translate(-50%, 0); }
+dialog { width: min(540px, 90vw); box-sizing: border-box; padding: 20px; border: 1px solid #46507a; border-radius: 8px; background: #141830; color: inherit; font: 15px/1.5 monospace; }
+dialog::backdrop { background: #0008; }
+dialog h2 { margin: 0 0 12px; font-size: 20px; }
+dialog label { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+dialog label[hidden] { display: none; }
+dialog label > span { flex: 0 0 130px; }
+dialog label > :last-child { flex: 1; min-width: 0; }
+dialog ul { max-height: 40vh; overflow: auto; padding: 0; list-style: none; }
+dialog li { margin: 4px 0; overflow-wrap: anywhere; }
+.small { font-size: 13px; color: #a3abcf; }
+button, select, dialog input { padding: 6px 10px; border: 1px solid #46507a; border-radius: 4px; background: #252c50; color: #e6e9f7; font: 14px monospace; }
+button { cursor: pointer; margin-right: 8px; }
+button:hover { background: #35407a; }
+#bar button { margin: 0; }
+.done { display: block; margin: 16px 0 0 auto; }
+#touch { display: none; position: fixed; left: 0; right: 0; bottom: 8px; justify-content: center; flex-wrap: wrap; gap: 6px; }
+[data-touch="on"] #touch { display: flex; }
+#touch button { margin: 0; min-width: 48px; min-height: 48px; opacity: 0.8; touch-action: none; user-select: none; }
+.phone_keyboard { position: fixed; bottom: 0; left: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }

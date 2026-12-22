@@ -25,6 +25,12 @@ OVERLAY = [
     ("etc/profile", "guest/profile", 0o644),
     ("usr/sbin/startup", "guest/startup", 0o755),
     ("usr/sbin/serial-shell", "guest/serial-shell", 0o755),
+    ("usr/bin/menu", "guest/menu.lua", 0o755),
+    ("usr/share/picos/menu.conf", "guest/menu.conf", 0o644),
+    ("usr/bin/packs", "guest/packs", 0o755),
+    ("usr/bin/share", "guest/share", 0o755),
+    ("usr/bin/get", "guest/get", 0o755),
+    ("usr/sbin/network", "guest/network", 0o755),
     ("usr/bin/doom", "guest/doom/doom", 0o755),
     ("usr/share/doom/doom1.wad", "guest/doom/doom1.wad", 0o644),
 ]
@@ -100,6 +106,7 @@ def load_parts():
         del parts[name]  # only the ISO has it, outside the ZIP
     cpio = make_cpio([(p, (ROOT / f).read_bytes(), m) for p, f, m in OVERLAY])
     parts["overlay.cpio.gz"] = gzip.compress(cpio, 9, mtime=0)
+    parts["picos-relay.py"] = (ROOT / "picos-relay.py").read_bytes()
     return parts
 
 
@@ -117,7 +124,7 @@ def newline_table(data):
 
 
 def render_page(data):
-    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "page.js", "loader.js"))
+    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "ui.js", "page.js", "loader.js"))
     assert "</script" not in script and "<!--" not in script
     page = (ROOT / "page.html").read_text().rstrip("\n")
     page = page.replace("/*CSS*/", (ROOT / "page.css").read_text())

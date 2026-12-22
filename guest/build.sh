@@ -15,8 +15,8 @@ cd "$work"
 echo "$sha256  buildroot-$version.tar.xz" | sha256sum -c
 [ -f br/Makefile ] || tar xJf buildroot-$version.tar.xz -C br --strip-components=1
 make -C br O="$work/out" BR2_EXTERNAL="$here" BR2_DEFCONFIG="$here/buildroot.config" defconfig
-# Buildroot does not notice a changed kernel config by itself.
-if [ -f out/build/linux-*/.config ]; then make -C out linux-reconfigure; fi
+# Buildroot does not notice changed kernel and BusyBox settings by itself.
+if [ -f out/build/linux-*/.config ]; then make -C out busybox-reconfigure linux-reconfigure; fi
 make -C out
 cp out/images/bzImage "$here/../vendor/bzimage.bin"
 cd "$here/../vendor"

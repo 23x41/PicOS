@@ -8,7 +8,22 @@ function picosStatus(text) {
     el.hidden = !text;
 }
 
-function picosBoot(files) {
+// How v86 reaches the network, and what Linux is told about it.
+function picosNetwork(settings) {
+    const { network, relay } = settings;
+    if (network === "tabs") return { relay_url: "inbrowser" };
+    if (network === "web") return { relay_url: "fetch" };
+    if (network !== "relay" || !relay) return null;
+    // v86 would look up names at a public DNS service. Ask the relay instead.
+    const names = relay.replace(/^wisp/, "http").replace(/\/?$/, "/dns-query");
+    const fetch = window.fetch;
+    window.fetch = (url, options) => fetch(url === "https://picos-relay/dns-query" ? names : url, options);
+    return { relay_url: relay, doh_server: "picos-relay" };
+}
+
+function picosBoot(files, frozen) {
+    const settings = picosSettings.load();
+    const network = picosNetwork(settings);
     const script = document.createElement("script");
     script.textContent = new TextDecoder().decode(files["libv86.js"]);
     document.head.appendChild(script);
@@ -23,14 +38,16 @@ function picosBoot(files) {
     const emulator = new V86({
         wasm_fn: async imports =>
             (await WebAssembly.instantiate(files["v86.wasm"], imports)).instance.exports,
-        memory_size: 128 * 1024 * 1024, // v86 loads the initrd at 64 MB, so more than that
+        memory_size: settings.memory * 1024 * 1024, // v86 loads the initrd at 64 MB, so more than that
         vga_memory_size: 2 * 1024 * 1024,
         screen_container: document.getElementById("screen"),
         bios: image("seabios.bin"),
         vga_bios: image("vgabios.bin"),
         bzimage: image("bzimage.bin"),
         initrd: image("overlay.cpio.gz"),
-        cmdline: "tsc=reliable mitigations=off random.trust_cpu=on",
+        cmdline: "tsc=reliable mitigations=off random.trust_cpu=on picos.net=" + (network ? settings.network : "off"),
+        net_device: { type: "ne2k", ...network },
+        ...(frozen && { initial_state: { buffer: frozen } }),
         filesystem: {},
         autostart: false,
     });
@@ -50,5 +67,6 @@ function picosBoot(files) {
         emulator.run();
     });
     emulator.add_listener("emulator-started", () => picosStatus(""));
+    picosUI.start(emulator);
     return emulator;
 }

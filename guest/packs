@@ -1,0 +1,9 @@
+#!/bin/sh
+# Installs add-on packs (.picpack: a .tar.gz unpacked over the system) from /mnt/packs.
+found=
+for pack in /mnt/packs/*.picpack; do
+    [ -f "$pack" ] || continue
+    found=1
+    if gunzip -c "$pack" | tar xf - -C /; then echo "Installed ${pack##*/}"; else echo "${pack##*/} is damaged"; fi
+done
+[ -n "$found" ] || echo "No packs yet. Drop a .picpack file onto the page."

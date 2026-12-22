@@ -1,0 +1,5 @@
+#!/bin/sh
+# Offers the files in /mnt to other PicOS tabs.
+killall httpd 2>/dev/null && [ "$1" = stop ] && echo "Stopped sharing." && exit
+[ "$1" = stop ] && exit
+httpd -p 80 -h /mnt && echo "Sharing /mnt. In another tab: get $(hostname)/FILE   Stop with: share stop"

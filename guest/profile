@@ -1,9 +1,15 @@
 # Read by each new shell
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin HOME=/root PS1='\W% '
 
+# The menu, once, on the main screen
+if [ "$(tty)" = /dev/tty1 ] && [ ! -e /tmp/menu-shown ]; then
+    touch /tmp/menu-shown
+    menu
+fi
+
 echo
 echo "Welcome to PicOS, the picture that boots Linux."
-echo "Type 'doom' to play. Arrows move, Ctrl fires, Space opens, Esc is the menu."
+echo "Type 'menu' for the menu, or 'doom' to play Doom (arrows, Ctrl, Space, Esc)."
 if grep -q ' /mnt 9p ' /proc/mounts; then
     echo "Files in /mnt, and saved games, are kept in this browser."
 else

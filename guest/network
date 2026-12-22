@@ -1,0 +1,36 @@
+#!/bin/sh
+# Connects PicOS the way the page's Settings say. Run at boot, in the background.
+mode=$(sed -n 's/.*picos\.net=\([a-z]*\).*/\1/p' /proc/cmdline)
+[ -d /sys/class/net/eth0 ] || mode=off
+
+case "$1" in
+start)
+    case "$mode" in
+    tabs)
+        # Each PicOS picks a free number, starting from its card's address.
+        ifconfig eth0 up
+        n=$((0x$(cut -d: -f6 /sys/class/net/eth0/address) % 253 + 1))
+        while ! arping -D -q -c 2 -w 2 -I eth0 10.5.0.$n; do n=$((n % 253 + 1)); done
+        ifconfig eth0 10.5.0.$n netmask 255.255.255.0 up
+        i=1
+        while [ $i -lt 255 ]; do echo "10.5.0.$i pic$i"; i=$((i + 1)); done >> /etc/hosts
+        hostname pic$n
+        ;;
+    web|relay)
+        udhcpc -i eth0 -n -q -t 5 -T 2 >/dev/null 2>&1
+        ;;
+    esac
+    ;;
+*)
+    address=$(ifconfig eth0 2>/dev/null | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p')
+    case "$mode" in
+    off) echo "The network is off. Turn it on in Settings, above the screen." ;;
+    tabs)
+        echo "This is $(hostname) ($address), connected to PicOS tabs in this browser."
+        echo "'share' offers your files. In another tab: get $(hostname)/FILE" ;;
+    web) echo "Connected as $address. Reaches websites that allow it, for example: wget http://NAME/" ;;
+    relay) echo "Connected as $address, to the internet through your relay." ;;
+    esac
+    [ $mode = off ] || [ -n "$address" ] || echo "...but there is no address yet. Try again in a few seconds."
+    ;;
+esac

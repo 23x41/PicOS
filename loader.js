@@ -137,8 +137,11 @@ async function picosMain() {
         if (!files[name] || picosSha256(files[name]) !== digest) throw new Error(name + " is damaged");
     }
 
-    picosStatus("Starting Linux...");
-    window.emulator = picosBoot(files);
+    window.PICOS_ID = PICOS.sha256;
+    picosSettings.load();
+    const frozen = await picosOffer();
+    picosStatus(frozen ? "Continuing..." : "Starting Linux...");
+    window.emulator = picosBoot(files, frozen);
 }
 
 document.addEventListener("DOMContentLoaded", () =>

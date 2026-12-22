@@ -17,19 +17,32 @@ window.picosStore = {
         });
     },
 
-    // Fill the empty /mnt from the browser, then watch it. Call before booting.
-    async attach(fs) {
-        const open = indexedDB.open("picos", 1);
-        open.onupgradeneeded = () => open.result.createObjectStore("files", { keyPath: "path" });
+    async open() {
+        if (this.db) return;
+        const open = indexedDB.open("picos", 2);
+        open.onupgradeneeded = event => {
+            if (event.oldVersion < 1) open.result.createObjectStore("files", { keyPath: "path" });
+            if (event.oldVersion < 2) open.result.createObjectStore("snapshot");
+        };
         this.db = await this.request(open);
+    },
+
+    // Fill /mnt from the browser, then watch it. Call before booting. After a
+    // snapshot /mnt is not empty but old: the browser's copy wins.
+    async attach(fs) {
+        await this.open();
         this.fs = fs;
+        const files = await this.request(this.db.transaction("files").objectStore("files").getAll());
+        const wanted = new Map(files.map(f => [f.path, f]));
+        // Deepest first, so folders are empty by the time they go.
+        for (const [path, old] of [...await this.list()].reverse()) {
+            if (wanted.get(path)?.dir === old.dir) continue;
+            const { parentid } = fs.SearchPath(path);
+            fs.Unlink(parentid, path.slice(path.lastIndexOf("/") + 1));
+        }
         // Keys come back sorted, so a folder always precedes what it holds.
-        for (const f of await this.request(this.db.transaction("files").objectStore("files").getAll())) {
-            const { parentid } = fs.SearchPath(f.path);
-            const name = f.path.slice(f.path.lastIndexOf("/") + 1);
-            if (parentid < 0) continue;
-            const id = f.dir ? fs.CreateDirectory(name, parentid) : await fs.CreateBinaryFile(name, parentid, f.data);
-            fs.GetInode(id).mode = f.mode;
+        for (const f of files) {
+            await this.put(f.path, f.data, f.mode, f.dir);
             this.saved.set(f.path, f);
         }
         for (const method of ["Write", "ChangeSize", "Rename", "Unlink", "CreateFile", "CreateDirectory"]) {
@@ -40,6 +53,30 @@ window.picosStore = {
             };
         }
         addEventListener("pagehide", () => { if (this.timer) this.save(); });
+    },
+
+    // Create or replace one file in /mnt, with any folders it needs.
+    async put(path, data, mode = 0o644, dir = false) {
+        const fs = this.fs, names = path.split("/").filter(n => n && n !== "." && n !== "..");
+        const last = names.pop();
+        let parent = 0;
+        if (!last) return;
+        for (const name of names) {
+            const next = fs.Search(parent, name);
+            parent = next < 0 ? fs.CreateDirectory(name, parent) : next;
+        }
+        let id = fs.Search(parent, last);
+        if (dir) {
+            if (id < 0) id = fs.CreateDirectory(last, parent);
+        } else if (id < 0) {
+            id = await fs.CreateBinaryFile(last, parent, data);
+        } else {
+            await fs.ChangeSize(id, data.length);
+            if (data.length) await fs.Write(id, 0, data.length, data);
+        }
+        const inode = fs.GetInode(id);
+        inode.mode = inode.mode & 0xF000 | mode & 0xFFF;
+        inode.mtime = Math.floor(Date.now() / 1000);
     },
 
     async list(dir = 0, prefix = "", found = new Map()) {
@@ -85,6 +122,33 @@ window.picosStore = {
         });
         this.saved = now;
     },
+};
+
+// The whole machine, frozen. Kept compressed, next to the files.
+const picosSnapshot = {
+    // A snapshot only fits the exact programs and memory size it was made with.
+    key() { return JSON.stringify([window.PICOS_ID, picosSettings.values.memory]); },
+    store(mode) { return picosStore.db.transaction("snapshot", mode).objectStore("snapshot"); },
+    pipe: (data, stream) => new Response(new Blob([data]).stream().pipeThrough(stream)),
+
+    async save(state) {
+        const data = await this.pipe(state, new CompressionStream("gzip")).blob();
+        await picosStore.request(this.store("readwrite").put(data, "data"));
+        await picosStore.request(this.store("readwrite").put({ key: this.key(), time: Date.now() }, "info"));
+    },
+
+    async info() {
+        await picosStore.open();
+        const info = await picosStore.request(this.store("readonly").get("info"));
+        return info?.key === this.key() ? info : null;
+    },
+
+    async load() {
+        const data = await picosStore.request(this.store("readonly").get("data"));
+        return this.pipe(data, new DecompressionStream("gzip")).arrayBuffer();
+    },
+
+    clear() { return picosStore.request(this.store("readwrite").clear()); },
 };
 
 function picosNotice(text) {

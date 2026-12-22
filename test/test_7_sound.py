@@ -5,7 +5,7 @@ import array, base64, math, os, tempfile, time, wave
 from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
-from browser import ROOT, browser, for_each_browser, press, wait_screen, wait_view
+from browser import ROOT, browser, for_each_browser, press, wait_screen, wait_shell, wait_view
 
 # Added as a page script: Firefox runs WebDriver scripts in a sandbox of their own.
 RECORD = """window.rec = []; window.rate = 0;
@@ -28,7 +28,7 @@ def check(name):
         page = Path(tmp) / "picos.html"
         page.write_bytes((ROOT / "dist/picos.png").read_bytes())
         d.get(page.as_uri())
-        wait_screen(d, "~% ")
+        wait_shell(d)
         d.execute_script("const s = document.createElement('script'); s.textContent = arguments[0]; document.head.append(s)", RECORD)
 
         def play(options, fire):

@@ -1,0 +1,4 @@
+#!/bin/sh
+# get HOST/FILE: fetches a file into /mnt.
+[ -n "$1" ] || { echo "Usage: get pic7/file.txt"; exit 1; }
+cd /mnt && wget "http://${1#http://}"

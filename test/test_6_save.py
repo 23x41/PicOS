@@ -3,7 +3,7 @@ import os, tempfile, time
 from pathlib import Path
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
-from browser import ROOT, browser, for_each_browser, press, wait_screen, wait_view
+from browser import ROOT, browser, for_each_browser, press, wait_screen, wait_shell, wait_view
 
 IDLE = "return !picosStore.timer && !picosStore.busy"
 
@@ -26,7 +26,7 @@ def check(name):
 
         with browser(name, profile) as d:
             d.get(page.as_uri())
-            wait_screen(d, "~% ")
+            wait_shell(d)
             shell(d, "mkdir /mnt/a; cp /etc/profile /mnt/a/keep; cp /etc/profile /mnt/gone; expr 1800 - 36", "1764")
             time.sleep(1)  # let "gone" reach the browser, so deleting it means something
             shell(d, "rm /mnt/gone; expr 1800 - 37", "1763")
@@ -45,7 +45,7 @@ def check(name):
 
         with browser(name, profile) as d:
             d.get(page.as_uri())
-            wait_screen(d, "~% ")
+            wait_shell(d)
             assert md5(d) == saved
             text = shell(d, "cmp /etc/profile /mnt/a/keep; echo same $?; ls /mnt".replace("$?", ""), "same")
             text = wait_screen(d, "doom")

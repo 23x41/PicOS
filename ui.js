@@ -1,0 +1,304 @@
+// The controls around the screen: toolbar, settings, files, snapshots, touch buttons.
+"use strict";
+
+const picosSettings = {
+    values: { volume: 100, size: "fit", look: "plain", memory: 256, network: "off", relay: "", touch: "auto" },
+    load() {
+        try {
+            Object.assign(this.values, JSON.parse(localStorage.getItem("picos") || "{}"));
+        } catch (e) { console.warn("settings", e); }
+        return this.values;
+    },
+    set(name, value) {
+        this.values[name] = value;
+        try {
+            localStorage.setItem("picos", JSON.stringify(this.values));
+        } catch (e) { picosNotice("Settings will not be kept: " + e.message); }
+        picosUI.apply();
+    },
+};
+
+// Make every sound go through one volume control.
+const picosVolume = { gains: [], level: 1 };
+if (window.AudioContext) {
+    window.AudioContext = class extends AudioContext {
+        #gain;
+        constructor(...args) {
+            super(...args);
+            this.#gain = this.createGain();
+            this.#gain.gain.value = picosVolume.level;
+            this.#gain.connect(super.destination);
+            picosVolume.gains.push(this.#gain);
+        }
+        get destination() { return this.#gain || super.destination; }
+    };
+}
+
+// element("button", { textContent: "Hi" }, child, ...)
+function picosElement(tag, props = {}, ...children) {
+    const el = Object.assign(document.createElement(tag), props);
+    el.append(...children);
+    return el;
+}
+
+const picosUI = {
+    emulator: null,
+    changed: false, // a setting that needs a restart was changed
+
+    start(emulator) {
+        this.emulator = emulator;
+        const button = (id, label, title, action) => picosElement("button", {
+            id, textContent: label, title,
+            onclick: e => {
+                e.currentTarget.blur(); // or Space and Enter would press it again
+                Promise.resolve(action()).catch(error => { console.error(error); picosNotice(label + ": " + error.message); });
+            },
+        });
+        this.bar = picosElement("nav", { id: "bar" },
+            button("b-files", "Files", "Move files in and out of /mnt", () => this.files()),
+            button("b-settings", "Settings", "Sound, screen, memory, network", () => this.settings()),
+            button("b-freeze", "Freeze", "Keep the whole machine as it is now, to resume later", () => this.freeze()),
+            button("b-mouse", "Mouse", "Give the mouse to PicOS. Esc gives it back", () => emulator.lock_mouse()),
+            button("b-full", "Full screen", "Fill the screen", () => this.fullScreen()));
+        document.body.append(this.bar, this.touchButtons());
+
+        let hiding;
+        const show = () => {
+            this.bar.classList.add("show");
+            clearTimeout(hiding);
+            hiding = setTimeout(() => this.bar.classList.remove("show"), 2500);
+        };
+        for (const event of ["mousemove", "pointerdown"]) addEventListener(event, () => {
+            if (!document.pointerLockElement) show();
+        });
+        document.querySelector("#screen > canvas").addEventListener("click", () => emulator.lock_mouse());
+
+        addEventListener("dragover", e => e.preventDefault());
+        addEventListener("drop", e => {
+            e.preventDefault();
+            this.receive(e.dataTransfer.files);
+        });
+        this.apply();
+    },
+
+    apply() {
+        const v = picosSettings.values, root = document.documentElement;
+        root.dataset.size = v.size;
+        root.dataset.look = v.look;
+        root.dataset.touch = v.touch === "auto" ? (matchMedia("(pointer: coarse)").matches ? "on" : "off") : v.touch;
+        picosVolume.level = v.volume / 100;
+        for (const gain of picosVolume.gains) gain.gain.value = picosVolume.level;
+    },
+
+    fullScreen() {
+        if (document.fullscreenElement) return document.exitFullscreen();
+        // Holding on to Esc lets games use it. Only Chromium can.
+        return document.documentElement.requestFullscreen().then(() => navigator.keyboard?.lock?.(["Escape"]));
+    },
+
+    // While a panel is open the keyboard belongs to it, not to Linux.
+    panel(title, ...content) {
+        const dialog = picosElement("dialog", {}, picosElement("h2", { textContent: title }), ...content,
+            picosElement("button", { className: "done", textContent: "Done", onclick: () => dialog.close() }));
+        this.emulator.keyboard_set_enabled(false);
+        dialog.addEventListener("close", () => {
+            dialog.remove();
+            this.emulator.keyboard_set_enabled(true);
+        });
+        document.body.append(dialog);
+        dialog.showModal();
+        return dialog;
+    },
+
+    settings() {
+        const v = picosSettings.values;
+        const row = (label, control) => picosElement("label", {}, picosElement("span", { textContent: label }), control);
+        const restart = picosElement("p", { hidden: !this.changed },
+            "Memory and network changes start with the next boot. ",
+            picosElement("button", { textContent: "Restart now", onclick: () => this.restart() }));
+        const choice = (name, options, needsRestart) => {
+            const select = picosElement("select", {
+                name, onchange: () => {
+                    picosSettings.set(name, typeof v[name] === "number" ? Number(select.value) : select.value);
+                    if (needsRestart) restart.hidden = !(this.changed = true);
+                    relay.hidden = v.network !== "relay";
+                },
+            }, ...Object.entries(options).map(([value, text]) => picosElement("option", { value, textContent: text })));
+            select.value = String(v[name]);
+            return select;
+        };
+        const relay = row("Relay address", picosElement("input", {
+            name: "relay", value: v.relay, placeholder: "wisp://127.0.0.1:8086/password/", spellcheck: false,
+            onchange: e => {
+                const address = e.target.value.trim();
+                e.target.setCustomValidity(/^wisps?:\/\/[^\/\s]+\/\S*$/.test(address) || !address ? "" : "Starts with wisp:// or wisps://");
+                if (!e.target.reportValidity()) return;
+                picosSettings.set("relay", address);
+                restart.hidden = !(this.changed = true);
+            },
+        }));
+        relay.hidden = v.network !== "relay";
+        this.panel("Settings",
+            row("Volume", picosElement("input", { name: "volume", type: "range", min: 0, max: 150, value: v.volume,
+                oninput: e => picosSettings.set("volume", Number(e.target.value)) })),
+            row("Screen", choice("size", { fit: "As large as fits", 1: "Original size", 2: "Double size" })),
+            row("Look", choice("look", { plain: "Plain", crt: "Old monitor", green: "Green screen", amber: "Amber screen", ice: "Penguin ice" })),
+            row("Touch buttons", choice("touch", { auto: "On touch screens", on: "Always", off: "Never" })),
+            row("Memory", choice("memory", { 128: "128 MB", 256: "256 MB", 512: "512 MB", 1024: "1 GB" }, true)),
+            row("Network", choice("network", { off: "Off", tabs: "Between PicOS tabs in this browser",
+                web: "Websites that allow it", relay: "Internet through a relay" }, true)),
+            relay, restart,
+            picosElement("p", { className: "small", textContent: "For the whole internet, take picos-relay.py out of this file "
+                + "(rename it to .zip), run it on your computer, and paste the address it prints." }));
+    },
+
+    async restart() {
+        await picosStore.save();
+        location.reload();
+    },
+
+    async files() {
+        const list = picosElement("ul");
+        const dialog = this.panel("Files in /mnt",
+            picosElement("p", { className: "small", textContent: "Drop files anywhere on the page to add them. They are kept in this browser." }),
+            list,
+            picosElement("p", {},
+                picosElement("input", { type: "file", multiple: true, onchange: async e => {
+                    await this.receive(e.target.files);
+                    await fill();
+                } }),
+                picosElement("button", { textContent: "Save all as one .tar", onclick: () => this.exportAll() })));
+        const fill = async () => {
+            const files = [...(await picosStore.list()).values()].filter(f => !f.dir);
+            list.replaceChildren(...files.map(f => picosElement("li", {},
+                picosElement("button", { textContent: "Save", onclick: () => this.download(f.path.split("/").pop(), f.data) }),
+                picosElement("span", { textContent: `${f.path.slice(1)} (${f.data.length.toLocaleString("en")} bytes)` }))));
+            if (!files.length) list.append(picosElement("li", { textContent: "Nothing here yet." }));
+        };
+        await fill();
+        return dialog;
+    },
+
+    download(name, data) {
+        const link = picosElement("a", { href: URL.createObjectURL(new Blob([data])), download: name });
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    },
+
+    async receive(files) {
+        const names = [];
+        for (const file of files) {
+            const data = new Uint8Array(await file.arrayBuffer());
+            if (file.name === "picos-files.tar") {
+                for (const f of picosUntar(data)) await picosStore.put(f.path, f.data, f.mode);
+                names.push("everything in " + file.name);
+            } else {
+                // Add-on packs go where the next start installs them from.
+                const pack = file.name.endsWith(".picpack");
+                await picosStore.put((pack ? "/packs/" : "/") + file.name, data);
+                names.push(pack ? file.name + " (type 'packs' to install it)" : "/mnt/" + file.name);
+            }
+        }
+        await picosStore.save();
+        if (names.length) picosNotice("Added " + names.join(", "));
+    },
+
+    async exportAll() {
+        this.download("picos-files.tar", picosTar([...(await picosStore.list()).values()].filter(f => !f.dir)));
+    },
+
+    async freeze() {
+        picosNotice("Freezing...");
+        const running = this.emulator.is_running();
+        if (running) await this.emulator.stop();
+        try {
+            await picosSnapshot.save(await this.emulator.save_state());
+            picosNotice("Frozen. PicOS will offer to continue from here next time.");
+        } finally {
+            if (running) this.emulator.run();
+        }
+    },
+
+    touchButtons() {
+        const pad = picosElement("div", { id: "touch" });
+        // Label, then the key's scancode (e0 marks the arrow keys)
+        for (const [label, ...codes] of [["\u2190", 0xe0, 0x4b], ["\u2191", 0xe0, 0x48], ["\u2193", 0xe0, 0x50], ["\u2192", 0xe0, 0x4d],
+            ["Esc", 1], ["Enter", 0x1c], ["Open", 0x39], ["Fire", 0x1d]]) {
+            const release = codes.map(c => c === 0xe0 ? c : c | 0x80);
+            const button = picosElement("button", { textContent: label });
+            button.addEventListener("pointerdown", e => {
+                e.preventDefault();
+                button.setPointerCapture(e.pointerId);
+                this.emulator.keyboard_send_scancodes(codes);
+            });
+            for (const event of ["pointerup", "pointercancel"]) button.addEventListener(event, () => this.emulator.keyboard_send_scancodes(release));
+            pad.append(button);
+        }
+        // v86 takes what a phone's keyboard types into this
+        const typing = picosElement("textarea", { className: "phone_keyboard", autocapitalize: "off", spellcheck: false });
+        pad.append(picosElement("button", { textContent: "Keys", onclick: () => typing.focus() }), typing);
+        return pad;
+    },
+};
+
+// Asks whether to continue from the frozen machine. Resolves to its state, or null.
+async function picosOffer() {
+    const info = await picosSnapshot.info().catch(() => null);
+    if (!info) return null;
+    return new Promise(resolve => {
+        const answer = async use => {
+            dialog.remove();
+            resolve(use ? await picosSnapshot.load() : null);
+        };
+        const dialog = picosElement("dialog", { id: "offer", oncancel: e => { e.preventDefault(); answer(false); } },
+            picosElement("h2", { textContent: "Welcome back" }),
+            picosElement("p", { textContent: "PicOS was frozen on " + new Date(info.time).toLocaleString() + ". Files in /mnt stay as they are now." }),
+            picosElement("button", { id: "continue", textContent: "Continue", onclick: () => answer(true) }),
+            picosElement("button", { id: "fresh", textContent: "Start fresh", onclick: () => answer(false) }),
+            picosElement("button", { textContent: "Forget it", onclick: () => picosSnapshot.clear().then(() => answer(false)) }));
+        document.body.append(dialog);
+        dialog.showModal();
+    });
+}
+
+// Just enough of the tar format for our own exports, which Linux can open too.
+function picosTar(files) {
+    const encode = text => new TextEncoder().encode(text), blocks = [];
+    for (const f of files) {
+        const head = new Uint8Array(512), path = encode(f.path.slice(1));
+        const put = (at, text) => head.set(encode(text), at);
+        const octal = (n, width) => n.toString(8).padStart(width - 1, "0") + "\0";
+        let cut = 0;
+        if (path.length > 100) { // long paths are split at a slash
+            cut = path.indexOf(47, path.length - 101);
+            if (cut < 0 || cut > 155) throw new Error("name too long: " + f.path);
+            head.set(path.subarray(0, cut), 345);
+            cut++;
+        }
+        head.set(path.subarray(cut), 0);
+        put(100, octal(f.mode & 0o777, 8) + octal(0, 8) + octal(0, 8) + octal(f.data.length, 12) + octal(Date.now() / 1000 | 0, 12));
+        put(148, "        0");
+        put(257, "ustar\x0000");
+        put(148, octal(head.reduce((a, b) => a + b, 0), 7) + " ");
+        blocks.push(head, f.data, new Uint8Array(-f.data.length & 511));
+    }
+    blocks.push(new Uint8Array(1024));
+    const out = new Uint8Array(blocks.reduce((n, b) => n + b.length, 0));
+    let at = 0;
+    for (const b of blocks) { out.set(b, at); at += b.length; }
+    return out;
+}
+
+function picosUntar(data) {
+    const files = [];
+    for (let at = 0; at + 512 <= data.length && data[at];) {
+        const text = (from, size) => new TextDecoder().decode(data.subarray(at + from, at + from + size)).split("\0")[0];
+        const size = parseInt(text(124, 12), 8), prefix = text(345, 155);
+        if (!(size >= 0) || at + 512 + size > data.length) throw new Error("this .tar is damaged");
+        const path = "/" + (prefix ? prefix + "/" : "") + text(0, 100);
+        const type = text(156, 1);
+        if (type === "0" || type === "") files.push({ path, mode: parseInt(text(100, 8), 8), data: data.slice(at + 512, at + 512 + size) });
+        at += 512 + (size + 511 & ~511);
+    }
+    return files;
+}
