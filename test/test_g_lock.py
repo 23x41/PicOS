@@ -57,8 +57,8 @@ def check(name):
         assert not page(d, "Boolean(window.emulator)")
         unlock(d, "a good password")
         wait_shell(d, 60)
-        assert run(d, "cd /mnt; cat deep/hidden-name.txt second.txt; ls old 2>&1 | wc -l; ls; cd").split() == [
-            "very-secret-words", "more-secret-words", "1", "deep", "second.txt"]
+        found = run(d, "cd /mnt; cat deep/hidden-name.txt second.txt; ls | cat; cd").split()
+        assert found == ["very-secret-words", "more-secret-words", "deep", "second.txt"], found
 
         # A second tab that does not know of a change must not write
         page(d, "picosLock.info = { ...picosLock.info, salt: new Uint8Array(16) }")

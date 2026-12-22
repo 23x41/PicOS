@@ -80,8 +80,25 @@ def games(d, name):
     return "Quake, Freedoom and Game Boy play with sound"
 
 
+def midi():
+    """A MIDI file: a title, then eight notes on a piano, half a second each"""
+    track = b"\0\xff\x03\x05Eight\0\xc0\0"
+    for note in (60, 62, 64, 65, 67, 69, 71, 72):
+        track += bytes([0, 0x90, note, 100, 96, 0x80, note, 0])
+    track += b"\0\xff\x2f\0"
+    return b"MThd\0\0\0\x06\0\0\0\x01\0\x60" + b"MTrk" + len(track).to_bytes(4, "big") + track
+
+
 def music(d, name):
-    """The music player, from the menu"""
+    """The music player: a MIDI file, then PicOS's own songs from the menu"""
+    run(d, "printf '" + "".join(f"\\{b:03o}" for b in midi()) + "' > /tmp/eight.mid")
+    type_line(d, "play /tmp/eight.mid", "MIDI, song 1 of 1")
+    text = wait_screen(d, "##")
+    assert "Eight" in text, text
+    time.sleep(2)
+    assert page(d, "loud") > 1000, "MIDI is silent"
+    press(d, "q")
+    page(d, "loud = 0")
     type_line(d, "menu", "PicOS menu")
     press(d, Keys.ARROW_DOWN, Keys.ENTER)
     wait_screen(d, "Choose a song")
@@ -101,7 +118,7 @@ def music(d, name):
     wait_screen(d, "song 2 of 2")
     press(d, "q")
     wait_screen(d, "Choose a song")
-    return "the music player plays one song or all"
+    return "the music player plays MIDI, one song, or all"
 
 
 def check(job):
