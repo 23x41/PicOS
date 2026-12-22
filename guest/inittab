@@ -1,0 +1,12 @@
+# Runs once at boot, in order
+::sysinit:/bin/mkdir -p /dev/pts /dev/shm
+::sysinit:/bin/mount -a
+::sysinit:/usr/sbin/startup
+::sysinit:/bin/hostname -F /etc/hostname
+::sysinit:/sbin/ifconfig lo up
+# Shells, with no login: the screen, two spares (Alt+F2, Alt+F3), the serial port
+tty1::respawn:-/bin/sh
+tty2::askfirst:-/bin/sh
+tty3::askfirst:-/bin/sh
+::respawn:/usr/sbin/serial-shell
+::ctrlaltdel:/sbin/reboot -f

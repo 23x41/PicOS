@@ -1,0 +1,14 @@
+# Read by each new shell
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin HOME=/root PS1='\W% '
+
+echo
+echo "Welcome to PicOS, the picture that boots Linux."
+echo "Type 'doom' to play. Arrows move, Ctrl fires, Space opens, Esc is the menu."
+if grep -q ' /mnt 9p ' /proc/mounts; then
+    echo "Files in /mnt, and saved games, are kept in this browser."
+else
+    echo "Running from a disc: files and saved games last until you switch off."
+fi
+echo
+
+cd

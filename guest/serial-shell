@@ -1,0 +1,8 @@
+#!/bin/sh
+# A shell on the serial port, if this machine has one. Otherwise wait quietly,
+# since init would restart us every second.
+if ! stty -F /dev/ttyS0 >/dev/null 2>&1; then
+    while :; do sleep 86400; done
+fi
+# init gave us our own session, so this also makes the port our terminal (Ctrl+C works).
+exec sh -l </dev/ttyS0 >/dev/ttyS0 2>&1

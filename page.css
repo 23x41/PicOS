@@ -1,0 +1,6 @@
+html { background: #0b0d1a; color: #d8dcf0; }
+body { margin: 0; overflow: hidden; min-height: 100vh; display: flex; align-items: center; justify-content: center; font: 16px monospace; }
+#screen > div { background: #000; white-space: pre; font: min(22px, 2vw, 3.1vh)/1.25 monospace; }
+/* VGA graphics, shown at the 4:3 shape of an old monitor. v86 sets inline sizes. */
+#screen > canvas { width: min(100vw, 133.33vh) !important; height: min(75vw, 100vh) !important; image-rendering: pixelated; }
+.notice { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px; background: #7a1f2b; color: #fff; font: 14px monospace; }

@@ -1,0 +1,37 @@
+#!/bin/sh
+# Makes guest/build/picos-sources.tar, the source that goes with a release.
+# Run guest/build.sh first.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+work=$here/build
+export BR2_DL_DIR=$work/dl
+v86=https://raw.githubusercontent.com/copy/v86/3d290f2fcdde31e41a70374fc87fc6ba19bc6849/bios
+syslinux=http://http.kali.org/kali/pool/main/s/syslinux
+fetch() { [ -s "$1" ] || curl -fsSL --max-time 120 -o "$1" "$2"; }
+
+make -C "$work/out" legal-info
+mkdir -p "$work/src/seabios" "$work/src/syslinux"
+cd "$work/src/seabios"
+if [ ! -s seabios-rel-1.16.2.tar.gz ]; then
+    git clone --depth 1 -b rel-1.16.2 https://git.seabios.org/seabios.git git
+    git -C git archive --prefix=seabios-1.16.2/ -o ../seabios-rel-1.16.2.tar.gz HEAD
+fi
+fetch seabios.config $v86/seabios.config
+fetch fetch-and-build-seabios.sh $v86/fetch-and-build-seabios.sh
+cd "$work/src/syslinux"
+for part in 1-3.2.dsc 1.orig.tar.xz 1-3.2.debian.tar.xz; do
+    name="syslinux_6.04~git20190206.bf6db5b4+dfsg$part"
+    fetch "$name" "$syslinux/$name"
+done
+
+top=$work/picos-sources
+rm -rf "$top"
+mkdir -p "$top/seabios" "$top/syslinux"
+cd "$work/out/legal-info/sources"
+cp -r busybox-* linux-* lua-* "$top"
+cp "$work"/buildroot-*.tar.xz "$here/../SOURCES.md" "$top"
+cp -r "$here/../LICENSES" "$top"
+cd "$work/src"
+cp seabios/seabios-rel-1.16.2.tar.gz seabios/seabios.config seabios/fetch-and-build-seabios.sh "$top/seabios"
+cp syslinux/syslinux_* "$top/syslinux"
+tar --owner=0 --group=0 --numeric-owner -C "$work" -cf "$work/picos-sources.tar" picos-sources

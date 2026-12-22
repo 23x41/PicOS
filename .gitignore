@@ -1,0 +1,5 @@
+__pycache__/
+/dist/picos.html
+/dist/overlay.cpio.gz
+/guest/doom/build/
+/guest/build/

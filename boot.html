@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>PicOS (plain page)</title>
+<link rel="stylesheet" href="page.css">
+<div id="status">Starting...</div>
+<div id="screen"><div></div><canvas hidden></canvas></div>
+<script src="storage.js"></script>
+<script src="page.js"></script>
+<script>
+// Development page: boots the parts unpacked. Run build.py, then serve over http.
+(async () => {
+    const files = {};
+    for (const name of ["libv86.js", "v86.wasm", "seabios.bin", "vgabios.bin", "bzimage.bin", "overlay.cpio.gz"]) {
+        const response = await fetch((name === "overlay.cpio.gz" ? "dist/" : "vendor/") + name);
+        if (!response.ok) throw new Error(name + ": HTTP " + response.status);
+        files[name] = new Uint8Array(await response.arrayBuffer());
+    }
+    window.emulator = picosBoot(files);
+})().catch(e => picosStatus("Failed: " + e.message));
+</script>
