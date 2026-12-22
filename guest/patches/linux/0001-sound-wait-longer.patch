@@ -1,0 +1,16 @@
+ALSA: give a write 10 seconds to find room, not 0.1
+
+The browser plays PicOS's sound. When the computer is busy it can pause for
+longer than one buffer, and programs would get an I/O error and go silent.
+
+--- a/sound/core/pcm_lib.c
++++ b/sound/core/pcm_lib.c
+@@ -1967,7 +1967,7 @@
+ 		if (substream->wait_time) {
+ 			wait_time = substream->wait_time;
+ 		} else {
+-			wait_time = 100;
++			wait_time = 10000;
+ 
+ 			if (runtime->rate) {
+ 				long t = runtime->buffer_size * 1100 / runtime->rate;

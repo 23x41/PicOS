@@ -2,11 +2,13 @@
 "use strict";
 
 const picosSettings = {
+    least: 128, // MB of memory this edition needs
     values: { volume: 100, size: "fit", look: "plain", memory: 256, network: "off", relay: "", touch: "auto" },
     load() {
         try {
             Object.assign(this.values, JSON.parse(localStorage.getItem("picos") || "{}"));
         } catch (e) { console.warn("settings", e); }
+        this.values.memory = Math.max(this.values.memory, this.least);
         return this.values;
     },
     set(name, value) {
@@ -144,7 +146,7 @@ const picosUI = {
             row("Screen", choice("size", { fit: "As large as fits", 1: "Original size", 2: "Double size" })),
             row("Look", choice("look", { plain: "Plain", crt: "Old monitor", green: "Green screen", amber: "Amber screen", ice: "Penguin ice" })),
             row("Touch buttons", choice("touch", { auto: "On touch screens", on: "Always", off: "Never" })),
-            row("Memory", choice("memory", { 128: "128 MB", 256: "256 MB", 512: "512 MB", 1024: "1 GB" }, true)),
+            row("Memory", choice("memory", { ...(picosSettings.least <= 128 && { 128: "128 MB" }), 256: "256 MB", 512: "512 MB", 1024: "1 GB" }, true)),
             row("Network", choice("network", { off: "Off", tabs: "Between PicOS tabs in this browser",
                 web: "Websites that allow it", relay: "Internet through a relay" }, true)),
             relay, restart,
@@ -193,10 +195,10 @@ const picosUI = {
                 for (const f of picosUntar(data)) await picosStore.put(f.path, f.data, f.mode);
                 names.push("everything in " + file.name);
             } else {
-                // Add-on packs go where the next start installs them from.
+                // Add-on packs go where 'packs' and every start install them from.
                 const pack = file.name.endsWith(".picpack");
                 await picosStore.put((pack ? "/packs/" : "/") + file.name, data);
-                names.push(pack ? file.name + " (type 'packs' to install it)" : "/mnt/" + file.name);
+                names.push(pack ? file.name + " (type 'packs' to install it now)" : "/mnt/" + file.name);
             }
         }
         await picosStore.save();

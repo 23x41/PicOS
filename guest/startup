@@ -4,6 +4,9 @@
 # /mnt is the browser's storage in v86. Booted from a disc there is none.
 grep -q 9p /proc/filesystems && mount -t 9p -o trans=virtio,version=9p2000.L host9p /mnt 2>/dev/null
 
+# Linux itself starts afresh each time, so installed packs go in again.
+packs start
+
 network start &
 
 # Keep later kernel messages off the screen; dmesg still has them.

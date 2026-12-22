@@ -138,6 +138,7 @@ async function picosMain() {
     }
 
     window.PICOS_ID = PICOS.sha256;
+    if (files["extras.cpio.gz"]) picosSettings.least = 256;
     picosSettings.load();
     const frozen = await picosOffer();
     picosStatus(frozen ? "Continuing..." : "Starting Linux...");

@@ -115,6 +115,14 @@ def make_cpio(files):
     return bytes(out)
 
 
+def neutral(data):
+    """Take the build folder's path out of a built file, as it names whoever built it."""
+    build = str(ROOT / "guest/build").encode()
+    if data[:4] == b"\x7fELF":
+        return data.replace(build, b"/build".ljust(len(build), b"/"))  # offsets must stay the same
+    return data.replace(build + b"/extras/host/bin/", b"/usr/bin/").replace(build, b"/build")
+
+
 def extra_files():
     """What the Full edition adds, as (path in Linux, data or link target, mode)."""
     top = ROOT / "guest/build/extras/target"
@@ -134,7 +142,7 @@ def extra_files():
             for inside in sorted(file.iterdir()):
                 take(path / inside.name)
         else:
-            data = file.read_bytes()
+            data = neutral(file.read_bytes())
             found[str(path)] = data, 0o755 if file.stat().st_mode & 0o100 else 0o644
             if data[:4] == b"\x7fELF":
                 listing = subprocess.run(["readelf", "-d", file], capture_output=True, text=True, check=True).stdout
@@ -144,10 +152,16 @@ def extra_files():
 
     for path in EXTRA_PROGRAMS + EXTRA_DATA:
         take(path)
+    # Git comes as several identical programs: keep one, and link the rest to it.
+    first = {}
+    for path, (data, mode) in sorted(found.items()):
+        if data[:4] == b"\x7fELF" and first.setdefault(data, path) != path:
+            found[path] = "/" + first[data], 0o777
     files = [(path, data, mode) for path, (data, mode) in sorted(found.items())]
     # Nothing may give away whose computer this was built on.
     for path, data, _ in files:
-        assert isinstance(data, str) or str(Path.home()).encode() not in data, f"{path} names the home folder"
+        assert str(Path.home()) not in str(data) if isinstance(data, str) else str(Path.home()).encode() not in data, \
+            f"{path} names the home folder"
     return files + [(p, (ROOT / f).read_bytes(), m) for p, f, m in EXTRA_GAMES]
 
 

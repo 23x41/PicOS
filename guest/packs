@@ -1,5 +1,7 @@
 #!/bin/sh
 # Installs add-on packs (.picpack: a .tar.gz unpacked over the system) from /mnt/packs.
+# 'packs start' does so at boot, without a word.
+[ "$1" != start ] || exec >/dev/null 2>&1
 found=
 for pack in /mnt/packs/*.picpack; do
     [ -f "$pack" ] || continue

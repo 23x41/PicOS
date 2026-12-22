@@ -5,6 +5,7 @@
  * uses, on top of DOSBox's OPL emulator.
  *
  * Licensed under GPL-2.0-or-later, like the rest of doomgeneric. */
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -247,7 +248,12 @@ static void *mixer_main(void *unused)
         mix_music(mix);
         for (i = 0; i < FRAMES * 2; i++)
             out[i] = mix[i] > 32767 ? 32767 : mix[i] < -32768 ? -32768 : mix[i];
-        if (write(dsp, out, sizeof out) < 0) break; /* waits for room */
+        /* Waits for room. If the browser stops playing for too long, the kernel
+         * reports an error: start the card again and go on. */
+        if (write(dsp, out, sizeof out) < 0 && errno != EINTR) {
+            ioctl(dsp, SNDCTL_DSP_RESET, 0);
+            usleep(10000);
+        }
     }
     return NULL;
 }
