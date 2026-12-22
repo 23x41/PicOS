@@ -1,6 +1,7 @@
 # PicOS
 
-A picture that boots Linux, and plays Doom. It comes in three forms, all in `dist/`:
+A picture that boots Linux, and plays Doom. It comes in three forms, all in `dist/`
+and on the [releases page](https://github.com/23x41/PicOS/releases):
 
 | File | Opens as | Named `.html` | Named `.zip` |
 |---|---|---|---|
@@ -17,6 +18,38 @@ Linux out of the PNG and GIF, so pass on the original file.
 See [PLAN.md](PLAN.md) for the design and [vendor/README.md](vendor/README.md) for
 third-party sources and licenses.
 
+There are two editions. **PicOS** (about 6 MB) is the one in `dist/`. **PicOS Full**
+(about 46 MB, `picos-full.png`, `.gif` and `.iso`) is only on the releases page.
+
+## What is in it
+
+PicOS starts with a menu: arrows and Enter choose, `q` leaves it for the shell, and
+`menu` brings it back.
+
+| | Both editions | Full edition only |
+|---|---|---|
+| Games | Doom, also for two to four players; Penguin Floe (3D), falling blocks, penguin line | Quake (LibreQuake), Freedoom, NetHack, Zork I to III, chess, Game Boy games |
+| Music | `tracker`, to write songs | `play`: MOD, XM, S3M, IT, MP3 and MIDI |
+| Make | `paint`, `view` for pictures, `sheet` for tables (CSV) | |
+| Programs | BusyBox (with vi), Lua | nano, mc, htop, tmux, MicroPython, SQLite, git, a C compiler (`cc`) |
+| Network | `share` and `get` between tabs | links (web), irssi (chat), ssh |
+
+Buttons around the screen open the settings (volume, looks, touch buttons, memory,
+network), the files, and freeze the whole machine to go on later. Drop files on the
+page to put them in `/mnt`; a `.picpack` file there is an add-on, installed at each start.
+
+## Doom with others
+
+Set Network to "Between PicOS tabs in this browser" in the settings of each tab. Then
+`doom -host` in one (`doom -host 3` for three players) and `doom -join` in the others.
+
+## Internet
+
+A web page may not open ordinary connections, so PicOS needs a helper: take
+`picos-relay.py` out of the picture (rename it to `.zip`) or from here, run it with
+Python 3.9 or later, and paste the address it prints into Settings, Network. It keeps
+PicOS away from your own computer and local network unless you add `--allow-lan`.
+
 ## Tests
 
 Needs Chromium, Firefox, their drivers, and Python with Selenium.
@@ -31,6 +64,18 @@ Each test runs both browsers at once; name one to run just that one.
     python3 test/test_7_sound.py [chromium|firefox]
     python3 test/test_8_formats.py [chromium|firefox]
     python3 test/test_9_disc.py          # needs qemu-system-i386
+    python3 test/test_c_full.py [chromium|firefox] [programs|games|music]   # the Full edition
+
+These load `dist/picos.html`, a copy of `dist/picos.png`:
+
+    python3 test/test_a_page.py [chromium|firefox]       # menu, settings, files, freezing
+    python3 test/test_b_network.py [chromium|firefox]
+    python3 test/test_d_doom_net.py [chromium|firefox]
+    python3 test/test_e_arcade.py [chromium|firefox]
+    python3 test/test_f_tools.py [chromium|firefox]
+    python3 test/test_g_lock.py [chromium|firefox]
+
+On a busy computer, `PICOS_SLOW=3` makes them wait three times as long.
 
 ## Doom
 
@@ -52,6 +97,10 @@ the browser (IndexedDB) moments after it changes. It stays with that browser:
 clearing site data removes it, and in Firefox a page opened from disk loses
 sight of it if the file is moved or renamed. Files elsewhere in Linux are not kept.
 
+Files, Password... encrypts them, and any frozen machine, with a password that PicOS
+then asks for at every start. Nobody can recover a forgotten password: the files are
+lost. Keep a copy of anything that matters ("Save all as one .tar").
+
 ## Linux
 
 Linux 6.18.65 with BusyBox and Lua, built by `guest/build.sh` from Buildroot
@@ -69,12 +118,14 @@ If you pass PicOS on, pass on its source as well: see [SOURCES.md](SOURCES.md).
 
     python3 build.py     # writes dist/picos.png, .gif and .iso; needs Pillow and xorriso
 
-The built files are committed in `dist/`. `art.py` draws the penguin: `art.png` for
+    python3 build.py --full     # the Full edition; first run guest/build-extras.sh and guest/build-games.sh
+
+The built files are committed in `dist/`, except the Full edition's. `art.py` draws the penguin: `art.png` for
 the PNG (any other PNG can replace it) and the frames for the GIF.
 
 ## License
 
 The code written for PicOS and the penguin are under the [MIT license](LICENSE),
-except `guest/doom/`, which is GPL-2.0-or-later. The files in `vendor/` and the
+except `guest/doom/` and the files elsewhere that say GPL-2.0-or-later. The files in `vendor/` and the
 programs inside `dist/` keep their own licenses: see [SOURCES.md](SOURCES.md),
 [vendor/README.md](vendor/README.md) and `LICENSES/`.

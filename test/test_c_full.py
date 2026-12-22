@@ -36,7 +36,13 @@ def start(d, tmp):
     file.write_bytes((ROOT / "dist/picos-full.png").read_bytes())
     d.get(file.as_uri())
     wait_shell(d, 60)
-    page(d, "window.loud = 0; emulator.add_listener('dac-send-data', x => { for (const v of x[0]) if (Math.abs(v) > 0.01) loud++; })")
+    page(d, "window.sides = [0, 0]; emulator.add_listener('dac-send-data',"
+         " x => x.forEach((side, i) => { for (const v of side) if (Math.abs(v) > 0.01) sides[i]++; }))")
+
+
+def loud(d):
+    """How many samples were loud so far, in the quieter of the two speakers"""
+    return page(d, "Math.min(...sides)")
 
 
 def shot(d, name):
@@ -66,7 +72,7 @@ def games(d, name):
     for command, fire, leave in (("sh /tmp/quake-start", Keys.CONTROL, [Keys.F10, "y"]),
                                  ("freedoom -warp 1 1", Keys.CONTROL, [Keys.F10, "y"]),
                                  ("gameboy /usr/share/gameboy/libbet.gb", Keys.ENTER, [Keys.ESCAPE])):
-        before = page(d, "loud")
+        before = loud(d)
         type_line(d, command)
         view = wait_view(d, lambda v: v[0] and v[1] >= (4 if "gameboy" in command else 30), command)
         time.sleep(6)
@@ -74,16 +80,17 @@ def games(d, name):
         wait_view(d, lambda v: v[0] and v[2] != view[2], command + " moves")
         time.sleep(2)
         shot(d, f"{name}-{command.split('/')[-1]}")
-        assert page(d, "loud") > before + 1000, command + " is silent"
+        heard = loud(d) - before
+        assert heard > 1000, f"{command} is silent: {heard}"
         press(d, *leave)
         wait_view(d, lambda v: not v[0], command + " ends")
     return "Quake, Freedoom and Game Boy play with sound"
 
 
 def midi():
-    """A MIDI file: a title, then eight notes on a piano, half a second each"""
-    track = b"\0\xff\x03\x05Eight\0\xc0\0"
-    for note in (60, 62, 64, 65, 67, 69, 71, 72):
+    """A MIDI file: a title, then sixteen notes on a piano, half a second each"""
+    track = b"\0\xff\x03\x05Scale\0\xc0\0"
+    for note in (60, 62, 64, 65, 67, 69, 71, 72) * 2:
         track += bytes([0, 0x90, note, 100, 96, 0x80, note, 0])
     track += b"\0\xff\x2f\0"
     return b"MThd\0\0\0\x06\0\0\0\x01\0\x60" + b"MTrk" + len(track).to_bytes(4, "big") + track
@@ -91,14 +98,14 @@ def midi():
 
 def music(d, name):
     """The music player: a MIDI file, then PicOS's own songs from the menu"""
-    run(d, "printf '" + "".join(f"\\{b:03o}" for b in midi()) + "' > /tmp/eight.mid")
-    type_line(d, "play /tmp/eight.mid", "MIDI, song 1 of 1")
+    run(d, "printf '" + "".join(f"\\{b:03o}" for b in midi()) + "' > /tmp/scale.mid")
+    type_line(d, "play /tmp/scale.mid", "MIDI, song 1 of 1")
     text = wait_screen(d, "##")
-    assert "Eight" in text, text
+    assert "Scale" in text, text
     time.sleep(2)
-    assert page(d, "loud") > 1000, "MIDI is silent"
+    assert loud(d) > 1000, "MIDI is silent"
     press(d, "q")
-    page(d, "loud = 0")
+    page(d, "sides = [0, 0]")
     type_line(d, "menu", "PicOS menu")
     press(d, Keys.ARROW_DOWN, Keys.ENTER)
     wait_screen(d, "Choose a song")
@@ -109,7 +116,8 @@ def music(d, name):
     wait_screen(d, "##")
     time.sleep(5)
     shot(d, f"{name}-music")
-    assert page(d, "loud") > 1000, "no music"
+    heard = loud(d)
+    assert heard > 1000, f"no music: {heard}\n" + wait_screen(d, "")
     press(d, "q")
     wait_screen(d, "waddle.mod")
     press(d, "q", Keys.ARROW_UP, Keys.ENTER)
@@ -134,5 +142,11 @@ parts = [p for p in (programs, games, music) if p.__name__ in asked] or [program
 names = [n for n in ("chromium", "firefox") if n in asked] or ["chromium", "firefox"]
 with ThreadPoolExecutor(3) as pool:
     jobs = [pool.submit(check, (n, p)) for p in parts for n in names]
+    failed = False
     for job in jobs:
-        print(job.result(), flush=True)
+        try:
+            print(job.result(), flush=True)
+        except Exception as e:
+            failed = True
+            print(f"FAIL {type(e).__name__}: {e}", flush=True)
+sys.exit(failed)

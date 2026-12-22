@@ -118,6 +118,8 @@ static int song_open(const char *path)
             module = NULL;
             return 0;
         }
+        /* Old songs put each channel in one ear only: bring the two sides closer. */
+        xmp_set_player(module, XMP_PLAYER_MIX, 50);
         xmp_get_module_info(module, &info);
         copy_text(title, info.mod->name, sizeof title);
         copy_text(kind, info.mod->type, sizeof kind - 20);
