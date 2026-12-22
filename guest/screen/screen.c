@@ -148,6 +148,8 @@ void screen_open(const char *name)
     mouse = open("/dev/input/mice", O_RDONLY | O_NONBLOCK); /* missing is fine */
 }
 
+const unsigned char *screen_font(void) { return font; }
+
 void screen_palette(const unsigned char *rgb)
 {
     int i;

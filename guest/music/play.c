@@ -1,6 +1,7 @@
 /* play [FILE or FOLDER ...]: a music player for PicOS, with a spectrum.
  *
- * Tracker music (MOD, XM, S3M, IT) through libxmp-lite, MP3 through libmpg123.
+ * Tracker music (MOD, XM, S3M, IT) through libxmp-lite, MP3 through libmpg123,
+ * MIDI through midi.c.
  * Without a name it plays /mnt/music, then the songs that come with PicOS. */
 #include <dirent.h>
 #include <math.h>
@@ -17,6 +18,7 @@
 #include <xmp.h>
 
 #include "../screen/audio.h"
+#include "midi.h"
 
 enum { RATE = 22050, FRAMES = 512, BANDS = 32, HEIGHT = 12 };
 
@@ -27,7 +29,7 @@ static float level[BANDS];
 
 static int is_song(const char *name)
 {
-    static const char *const kinds[] = { ".mod", ".xm", ".s3m", ".it", ".mp3" };
+    static const char *const kinds[] = { ".mod", ".xm", ".s3m", ".it", ".mp3", ".mid", ".midi" };
     size_t n = strlen(name);
     for (unsigned i = 0; i < sizeof kinds / sizeof *kinds; i++)
         if (n > strlen(kinds[i]) && !strcasecmp(name + n - strlen(kinds[i]), kinds[i])) return 1;
@@ -68,6 +70,7 @@ static void on_signal(int sig) { tidy(); _exit(128 + sig); }
 
 static xmp_context module;
 static mpg123_handle *mp3;
+static int midi;
 static char title[80], kind[80];
 
 /* Song names come from files, and could hold codes that upset the terminal. */
@@ -103,6 +106,10 @@ static int song_open(const char *path)
         }
         if (!mpg123_id3(mp3, &v1, &v2) && v2 && v2->title && v2->title->p) copy_text(title, v2->title->p, sizeof title);
         strcpy(kind, "MP3");
+    } else if (midi_open(path, RATE)) {
+        midi = 1;
+        strcpy(title, midi_title());
+        strcpy(kind, "MIDI");
     } else {
         struct xmp_module_info info;
         module = xmp_create_context();
@@ -124,6 +131,7 @@ static int song_open(const char *path)
 static int song_read(short *out)
 {
     if (module) return !xmp_play_buffer(module, out, FRAMES * 4, 1);
+    if (midi) return midi_read(out, FRAMES);
     size_t done = 0;
     int result = mpg123_read(mp3, (void *)out, FRAMES * 4, &done);
     memset((char *)out + done, 0, FRAMES * 4 - done);
@@ -137,7 +145,8 @@ static void song_time(int *at, int *length)
         xmp_get_frame_info(module, &info);
         *at = info.time / 1000;
         *length = info.total_time / 1000;
-    } else {
+    } else if (midi) midi_time(at, length);
+    else {
         *at = mpg123_tell(mp3) / RATE;
         *length = mpg123_length(mp3) / RATE;
         if (*length < 0) *length = 0;
@@ -151,6 +160,7 @@ static void song_skip(int seconds)
     at += seconds;
     if (at < 0) at = 0;
     if (module) xmp_seek_time(module, at * 1000);
+    else if (midi) midi_seek(at);
     else mpg123_seek(mp3, (off_t)at * RATE, SEEK_SET);
 }
 
@@ -162,6 +172,8 @@ static void song_close(void)
         xmp_free_context(module);
     }
     if (mp3) mpg123_delete(mp3);
+    if (midi) midi_close();
+    midi = 0;
     module = NULL;
     mp3 = NULL;
 }
@@ -233,7 +245,7 @@ int main(int argc, char **argv)
         add_folder("/usr/share/music");
     }
     if (!count) {
-        fprintf(stderr, "No songs there. play takes MOD, XM, S3M, IT and MP3 files.\n");
+        fprintf(stderr, "No songs there. play takes MOD, XM, S3M, IT, MP3 and MIDI files.\n");
         return 1;
     }
     if (!audio_open(RATE, 1)) {

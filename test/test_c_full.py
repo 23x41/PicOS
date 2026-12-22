@@ -1,10 +1,11 @@
 """The Full edition: it starts, its programs run, and the games and music play with sound.
 
 Needs dist/picos-full.png, from: python3 build.py --full"""
-import os, tempfile, time
+import os, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from browser import ROOT, SCREEN, Keys, browser, for_each_browser, page, press, run, type_line, wait_screen, wait_shell, wait_view
+from browser import ROOT, SLOW, Keys, browser, page, press, run, type_line, wait_screen, wait_shell, wait_view
 
 # What to run in Linux, and what it must print
 PROGRAMS = [
@@ -30,57 +31,91 @@ PROGRAMS = [
 ]
 
 
-def check(name):
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, browser(name) as d:
-        file = Path(tmp) / "picos.html"
-        file.write_bytes((ROOT / "dist/picos-full.png").read_bytes())
-        started = time.time()
-        d.get(file.as_uri())
-        wait_shell(d, 60)
-        took = time.time() - started
-        free = int(run(d, "free -m").split("Mem:")[1].split("\n")[0].split()[-1])
-        wrong = []
-        for command, wanted in PROGRAMS:
-            out = run(d, f"export TERM=linux; {command} 2>&1", 60)
-            if wanted not in out:
-                wrong.append(f"{command}: {out[-300:]!r}")
-            run(d, "tmux kill-server 2>/dev/null; true")
-        assert not wrong, "\n".join(wrong)
+def start(d, tmp):
+    file = Path(tmp) / "picos.html"
+    file.write_bytes((ROOT / "dist/picos-full.png").read_bytes())
+    d.get(file.as_uri())
+    wait_shell(d, 60)
+    page(d, "window.loud = 0; emulator.add_listener('dac-send-data', x => { for (const v of x[0]) if (Math.abs(v) > 0.01) loud++; })")
 
-        page(d, "window.loud = 0; emulator.add_listener('dac-send-data', x => { for (const v of x[0]) if (Math.abs(v) > 0.01) loud++; })")
-        # Typed keys cannot have shift, so Quake's + goes in a file.
-        run(d, "echo 'quake +map start' > /tmp/quake-start")
-        for command, fire, leave in (("sh /tmp/quake-start", Keys.CONTROL, [Keys.F10, "y"]),
-                                     ("freedoom -warp 1 1", Keys.CONTROL, [Keys.F10, "y"]),
-                                     ("gameboy /usr/share/gameboy/libbet.gb", Keys.ENTER, [Keys.ESCAPE])):
-            before = page(d, "loud")
-            type_line(d, command)
-            view = wait_view(d, lambda v: v[0] and v[1] >= (4 if "gameboy" in command else 30), command)
-            time.sleep(6)
-            press(d, fire, fire, fire)
-            wait_view(d, lambda v: v[0] and v[2] != view[2], command + " moves")
-            time.sleep(2)
-            assert page(d, "loud") > before + 1000, command + " is silent"
-            if os.environ.get("SHOTS"):
-                d.save_screenshot(f"{os.environ['SHOTS']}/{name}-{command.split('/')[-1]}.png")
-            press(d, *leave)
-            wait_view(d, lambda v: not v[0], command + " ends")
 
-        # The music player, from the menu
+def shot(d, name):
+    if os.environ.get("SHOTS"):
+        d.save_screenshot(f"{os.environ['SHOTS']}/{name}.png")
+
+
+def programs(d, name):
+    free = int(run(d, "free -m").split("Mem:")[1].split("\n")[0].split()[-1])
+    wrong = []
+    for command, wanted in PROGRAMS:
+        out = run(d, f"export TERM=linux; {command} 2>&1", 60)
+        end = time.time() + 20 * SLOW
+        while "capture-pane" in command and wanted not in out and time.time() < end:
+            time.sleep(1)
+            out = run(d, "tmux capture-pane -p")
+        if wanted not in out:
+            wrong.append(f"{command}: {out[-300:]!r}")
+        run(d, "tmux kill-server 2>/dev/null; true")
+    assert not wrong, "\n".join(wrong)
+    return f"{len(PROGRAMS)} programs work, {free} MB free"
+
+
+def games(d, name):
+    # Typed keys cannot have shift, so Quake's + goes in a file.
+    run(d, "echo 'quake +map start' > /tmp/quake-start")
+    for command, fire, leave in (("sh /tmp/quake-start", Keys.CONTROL, [Keys.F10, "y"]),
+                                 ("freedoom -warp 1 1", Keys.CONTROL, [Keys.F10, "y"]),
+                                 ("gameboy /usr/share/gameboy/libbet.gb", Keys.ENTER, [Keys.ESCAPE])):
         before = page(d, "loud")
-        type_line(d, "menu", "PicOS menu")
-        press(d, Keys.ARROW_DOWN, Keys.ENTER)
-        wait_screen(d, "Choose a song")
-        press(d, Keys.ENTER)
-        wait_screen(d, "4 channels, song 1 of 2")
-        time.sleep(5)
-        screen = d.execute_script(SCREEN)
-        assert "##" in screen and page(d, "loud") > before + 1000, "no music\n" + screen
-        press(d, "n")
-        wait_screen(d, "song 2 of 2")
-        press(d, "q")
-        wait_screen(d, "Choose a song")
-    return f"PASS full, {name}: shell after {took:.1f}s, {free} MB free, {len(PROGRAMS)} programs, Quake, Freedoom, Game Boy and music"
+        type_line(d, command)
+        view = wait_view(d, lambda v: v[0] and v[1] >= (4 if "gameboy" in command else 30), command)
+        time.sleep(6)
+        press(d, fire, fire, fire)
+        wait_view(d, lambda v: v[0] and v[2] != view[2], command + " moves")
+        time.sleep(2)
+        shot(d, f"{name}-{command.split('/')[-1]}")
+        assert page(d, "loud") > before + 1000, command + " is silent"
+        press(d, *leave)
+        wait_view(d, lambda v: not v[0], command + " ends")
+    return "Quake, Freedoom and Game Boy play with sound"
 
 
-for_each_browser(check)
+def music(d, name):
+    """The music player, from the menu"""
+    type_line(d, "menu", "PicOS menu")
+    press(d, Keys.ARROW_DOWN, Keys.ENTER)
+    wait_screen(d, "Choose a song")
+    press(d, Keys.ARROW_DOWN, Keys.ENTER)
+    wait_screen(d, "ice-floe.mod")
+    press(d, Keys.ENTER)
+    wait_screen(d, "4 channels, song 1 of 1")
+    wait_screen(d, "##")
+    time.sleep(5)
+    shot(d, f"{name}-music")
+    assert page(d, "loud") > 1000, "no music"
+    press(d, "q")
+    wait_screen(d, "waddle.mod")
+    press(d, "q", Keys.ARROW_UP, Keys.ENTER)
+    wait_screen(d, "song 1 of 2")
+    press(d, "n")
+    wait_screen(d, "song 2 of 2")
+    press(d, "q")
+    wait_screen(d, "Choose a song")
+    return "the music player plays one song or all"
+
+
+def check(job):
+    name, part = job
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, browser(name) as d:
+        start(d, tmp)
+        return f"PASS full, {name}: {part(d, name)}"
+
+
+# test_c_full.py [chromium] [firefox] [programs] [games] [music]: all of them when none is named
+asked = sys.argv[1:]
+parts = [p for p in (programs, games, music) if p.__name__ in asked] or [programs, games, music]
+names = [n for n in ("chromium", "firefox") if n in asked] or ["chromium", "firefox"]
+with ThreadPoolExecutor(3) as pool:
+    jobs = [pool.submit(check, (n, p)) for p in parts for n in names]
+    for job in jobs:
+        print(job.result(), flush=True)

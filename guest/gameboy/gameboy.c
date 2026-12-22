@@ -92,7 +92,7 @@ int main(int argc, char **argv)
     static struct gb_s gb;
     static const short keys[][2] = {
         { KEY_X, JOYPAD_A }, { KEY_Z, JOYPAD_B }, { KEY_LEFTCTRL, JOYPAD_A }, { KEY_LEFTALT, JOYPAD_B },
-        { KEY_SPACE, JOYPAD_SELECT }, { KEY_ENTER, JOYPAD_START },
+        { KEY_SPACE, JOYPAD_SELECT }, { KEY_ENTER, JOYPAD_START }, { KEY_KPENTER, JOYPAD_START },
         { KEY_UP, JOYPAD_UP }, { KEY_DOWN, JOYPAD_DOWN }, { KEY_LEFT, JOYPAD_LEFT }, { KEY_RIGHT, JOYPAD_RIGHT } };
     const long long frame = 1000000000LL * 70224 / 4194304;
 

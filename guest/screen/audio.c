@@ -12,8 +12,7 @@ static int dsp = -1;
 int audio_open(int rate, int wait)
 {
     int fragments = 6 << 16 | 11; /* 6 buffers of 2 KB */
-    int format = AFMT_S16_LE, stereo = 1, full = 100 | 100 << 8;
-    int mixer = open("/dev/mixer", O_RDWR);
+    int format = AFMT_S16_LE, stereo = 1;
 
     dsp = open("/dev/dsp", O_WRONLY | (wait ? 0 : O_NONBLOCK));
     if (dsp < 0) return 0;
@@ -22,11 +21,6 @@ int audio_open(int rate, int wait)
      || ioctl(dsp, SNDCTL_DSP_STEREO, &stereo) || !stereo || ioctl(dsp, SNDCTL_DSP_SPEED, &rate)) {
         audio_close();
         return 0;
-    }
-    if (mixer >= 0) { /* the kernel starts the Sound Blaster muted */
-        ioctl(mixer, SOUND_MIXER_WRITE_VOLUME, &full);
-        ioctl(mixer, SOUND_MIXER_WRITE_PCM, &full);
-        close(mixer);
     }
     return 1;
 }

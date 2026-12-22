@@ -19,12 +19,15 @@ window.picosStore = {
 
     async open() {
         if (this.db) return;
-        const open = indexedDB.open("picos", 2);
+        const open = indexedDB.open("picos", 3);
         open.onupgradeneeded = event => {
             if (event.oldVersion < 1) open.result.createObjectStore("files", { keyPath: "path" });
             if (event.oldVersion < 2) open.result.createObjectStore("snapshot");
+            if (event.oldVersion < 3) open.result.createObjectStore("lock");
         };
+        open.onblocked = () => picosNotice("Close other PicOS tabs to go on: they use an older version.");
         this.db = await this.request(open);
+        this.db.onversionchange = () => this.db.close();
     },
 
     // Fill /mnt from the browser, then watch it. Call before booting. After a
@@ -32,7 +35,9 @@ window.picosStore = {
     async attach(fs) {
         await this.open();
         this.fs = fs;
-        const files = await this.request(this.db.transaction("files").objectStore("files").getAll());
+        const records = await this.request(this.db.transaction("files").objectStore("files").getAll());
+        const files = await Promise.all(records.map(r => picosLock.unpack(r)));
+        files.sort((a, b) => a.path < b.path ? -1 : 1); // a folder comes before what it holds
         const wanted = new Map(files.map(f => [f.path, f]));
         // Deepest first, so folders are empty by the time they go.
         for (const [path, old] of [...await this.list()].reverse()) {
@@ -40,7 +45,6 @@ window.picosStore = {
             const { parentid } = fs.SearchPath(path);
             fs.Unlink(parentid, path.slice(path.lastIndexOf("/") + 1));
         }
-        // Keys come back sorted, so a folder always precedes what it holds.
         for (const f of files) {
             await this.put(f.path, f.data, f.mode, f.dir);
             this.saved.set(f.path, f);
@@ -112,15 +116,30 @@ window.picosStore = {
         const same = (a, b) => a && a.dir === b.dir && a.mode === b.mode && (a.dir ||
             a.data.length === b.data.length && a.data.every((x, i) => x === b.data[i]));
         const now = await this.list();
-        const transaction = this.db.transaction("files", "readwrite");
-        const files = transaction.objectStore("files");
-        for (const [path, f] of now) if (!same(this.saved.get(path), f)) files.put(f);
-        for (const path of this.saved.keys()) if (!now.has(path)) files.delete(path);
-        await new Promise((resolve, reject) => {
-            transaction.oncomplete = resolve;
-            transaction.onabort = () => reject(transaction.error);
+        const changed = [], gone = [];
+        for (const [path, f] of now) if (!same(this.saved.get(path), f)) changed.push(await picosLock.pack(f));
+        for (const path of this.saved.keys()) if (!now.has(path)) gone.push(await picosLock.nameOf(path));
+        await this.commit(["files"], store => {
+            for (const f of changed) store("files").put(f);
+            for (const name of gone) store("files").delete(name);
         });
         this.saved = now;
+    },
+
+    // All of `change` or nothing, and only while the lock is the one this tab knows:
+    // another tab may have set a password since.
+    commit(stores, change) {
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([...stores, "lock"], "readwrite");
+            const store = name => transaction.objectStore(name);
+            let other = false;
+            store("lock").get("info").onsuccess = event => {
+                other = String(event.target.result?.salt) !== String(picosLock.info?.salt);
+                if (other) transaction.abort(); else change(store);
+            };
+            transaction.oncomplete = resolve;
+            transaction.onabort = () => reject(other ? new Error("the password was changed in another tab. Reload this one.") : transaction.error);
+        });
     },
 };
 
@@ -132,9 +151,12 @@ const picosSnapshot = {
     pipe: (data, stream) => new Response(new Blob([data]).stream().pipeThrough(stream)),
 
     async save(state) {
-        const data = await this.pipe(state, new CompressionStream("gzip")).blob();
-        await picosStore.request(this.store("readwrite").put(data, "data"));
-        await picosStore.request(this.store("readwrite").put({ key: this.key(), time: Date.now() }, "info"));
+        let data = await this.pipe(state, new CompressionStream("gzip")).blob();
+        if (picosLock.key) data = await picosLock.seal(await data.arrayBuffer(), "snapshot");
+        await picosStore.commit(["snapshot"], store => {
+            store("snapshot").put(data, "data");
+            store("snapshot").put({ key: this.key(), time: Date.now() }, "info");
+        });
     },
 
     async info() {
@@ -144,7 +166,8 @@ const picosSnapshot = {
     },
 
     async load() {
-        const data = await picosStore.request(this.store("readonly").get("data"));
+        let data = await picosStore.request(this.store("readonly").get("data"));
+        if (data.box) data = await picosLock.open(data, "snapshot");
         return this.pipe(data, new DecompressionStream("gzip")).arrayBuffer();
     },
 

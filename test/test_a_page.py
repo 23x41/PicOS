@@ -81,7 +81,7 @@ def check(name):
         d.get(url + "/picos.html")
         # The menu moves with the arrows, opens a page and comes back
         wait_screen(d, "PicOS menu")
-        press(d, Keys.ARROW_DOWN, Keys.ENTER)
+        press(d, Keys.ARROW_DOWN, Keys.ARROW_DOWN, Keys.ENTER)
         wait_screen(d, "Lua")
         press(d, "q")
         wait_shell(d)
@@ -120,6 +120,7 @@ def check(name):
         close_panel(d)
         type_line(d, "menu", "PicOS menu")
         touch(d, "\u2193")
+        touch(d, "\u2193")
         touch(d, "Enter")
         wait_screen(d, "Lua")
         touch(d, "\u2190")
@@ -150,4 +151,5 @@ def check(name):
         return f"PASS page, {name}: menu, settings, files both ways, packs, touch, mouse, continued a frozen machine in {took:.1f}s"
 
 
-for_each_browser(check)
+if __name__ == "__main__":
+    for_each_browser(check)

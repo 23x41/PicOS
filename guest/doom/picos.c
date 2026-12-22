@@ -44,6 +44,7 @@ enum {
 #include "d_event.h"
 
 #include "../screen/screen.h"
+#include "net.h"
 
 /* doomgeneric reports quitting and fatal errors but never exits by itself. */
 static void leave(void) { exit(0); }
@@ -143,7 +144,8 @@ int main(int argc, char **argv)
         with_wad[n++] = "-iwad";
         with_wad[n++] = "/usr/share/doom/doom1.wad";
     }
+    argv = net_lobby(&n, with_wad);
     I_AtExit(leave, 1); /* registered first, so it runs last */
-    doomgeneric_Create(n, with_wad);
+    doomgeneric_Create(n, argv);
     for (;;) doomgeneric_Tick();
 }

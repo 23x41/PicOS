@@ -9,6 +9,9 @@ void screen_close(void);                       /* also happens by itself on exit
 void screen_palette(const unsigned char *rgb); /* 256 colours, 3 bytes each */
 void screen_draw(const void *pixels);          /* one byte per pixel, 4-byte aligned */
 
+/* The text screen's own letters: 256 of 32 bytes, 8 wide, of which 16 rows are used. */
+const unsigned char *screen_font(void);
+
 /* Next key event as a code from linux/input-event-codes.h, or 0 if there is none. */
 int screen_key(int *pressed);
 

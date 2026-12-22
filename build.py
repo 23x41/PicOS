@@ -32,8 +32,12 @@ OVERLAY = [
     ("usr/bin/get", "guest/get", 0o755),
     ("usr/sbin/network", "guest/network", 0o755),
     ("usr/bin/doom", "guest/doom/doom", 0o755),
+    ("usr/bin/arcade", "guest/arcade/arcade", 0o755),
     ("usr/share/doom/doom1.wad", "guest/doom/doom1.wad", 0o644),
+    ("usr/bin/sheet", "guest/sheet.lua", 0o755),
 ]
+# Other names for guest/arcade's one program
+ARCADE = ["volume", "tracker", "paint", "view"]
 # The Full edition adds everything in guest/build/data/root, from guest/build-games.sh, and
 # these from guest/build-extras.sh. The libraries they need come along by themselves.
 EXTRA_PROGRAMS = ["usr/bin/" + name for name in (
@@ -169,7 +173,8 @@ def load_parts(full=False):
         assert hashlib.sha256(parts[name]).hexdigest() == digest, f"{name} changed"
     for name in BOOTLOADER:
         del parts[name]  # only the ISO has it, outside the ZIP
-    cpio = make_cpio([(p, (ROOT / f).read_bytes(), m) for p, f, m in OVERLAY])
+    cpio = make_cpio([(p, (ROOT / f).read_bytes(), m) for p, f, m in OVERLAY]
+                     + [("usr/bin/" + name, "arcade", 0o777) for name in ARCADE])
     parts["overlay.cpio.gz"] = gzip.compress(cpio, 9, mtime=0)
     if full:
         parts["extras.cpio.gz"] = gzip.compress(make_cpio(extra_files()), 9, mtime=0)
@@ -191,7 +196,7 @@ def newline_table(data):
 
 
 def render_page(data):
-    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "ui.js", "page.js", "loader.js"))
+    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "lock.js", "ui.js", "page.js", "loader.js"))
     assert "</script" not in script and "<!--" not in script
     page = (ROOT / "page.html").read_text().rstrip("\n")
     page = page.replace("/*CSS*/", (ROOT / "page.css").read_text())

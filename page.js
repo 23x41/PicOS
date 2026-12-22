@@ -75,5 +75,6 @@ function picosBoot(files, frozen) {
     });
     emulator.add_listener("emulator-started", () => picosStatus(""));
     picosUI.start(emulator);
+    picosUI.chime();
     return emulator;
 }

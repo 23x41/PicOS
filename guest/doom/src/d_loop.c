@@ -40,6 +40,9 @@
 #include "net_sdl.h"
 #include "net_loop.h"
 
+// PicOS: its own network code, in place of Chocolate Doom's
+#include "../net.h"
+
 // The complete set of data for a particular tic.
 
 typedef struct
@@ -177,14 +180,11 @@ static boolean BuildNewTic(void)
     memset(&cmd, 0, sizeof(ticcmd_t));
     loop_interface->BuildTiccmd(&cmd, maketic);
 
-#ifdef FEATURE_MULTIPLAYER
-
     if (net_client_connected)
     {
-        NET_CL_SendTiccmd(&cmd, maketic);
+        net_send(&cmd, maketic);
     }
 
-#endif
     ticdata[maketic % BACKUPTICS].cmds[localplayer] = cmd;
     ticdata[maketic % BACKUPTICS].ingame[localplayer] = true;
 
@@ -212,14 +212,7 @@ void NetUpdate (void)
     if (singletics)
         return;
 
-#ifdef FEATURE_MULTIPLAYER
-
-    // Run network subsystems
-
-    NET_CL_Run();
-    NET_SV_Run();
-
-#endif
+    net_run();
 
     // check time
     nowtime = GetAdjustedTime() / ticdup;
@@ -437,9 +430,11 @@ void D_StartNetGame(net_gamesettings_t *settings,
     //    printf("Syncing netgames like Vanilla Doom.\n");
     //}
 #else
-    settings->consoleplayer = 0;
-	settings->num_players = 1;
+	settings->consoleplayer = localplayer = net_player;
+	settings->num_players = net_players;
 	settings->player_classes[0] = player_class;
+	for (int i = 0; i < NET_MAXPLAYERS; ++i)
+	    local_playeringame[i] = i < net_players;
 	settings->new_sync = 0;
 	settings->extratics = 1;
 	settings->ticdup = 1;
@@ -451,104 +446,14 @@ void D_StartNetGame(net_gamesettings_t *settings,
 
 boolean D_InitNetGame(net_connect_data_t *connect_data)
 {
-    boolean result = false;
-#ifdef FEATURE_MULTIPLAYER
-    net_addr_t *addr = NULL;
-    int i;
-#endif
-
     // Call D_QuitNetGame on exit:
 
     I_AtExit(D_QuitNetGame, true);
 
     player_class = connect_data->player_class;
 
-#ifdef FEATURE_MULTIPLAYER
-
-    //!
-    // @category net
-    //
-    // Start a multiplayer server, listening for connections.
-    //
-
-    if (M_CheckParm("-server") > 0
-     || M_CheckParm("-privateserver") > 0)
-    {
-        NET_SV_Init();
-        NET_SV_AddModule(&net_loop_server_module);
-        NET_SV_AddModule(&net_sdl_module);
-        NET_SV_RegisterWithMaster();
-
-        net_loop_client_module.InitClient();
-        addr = net_loop_client_module.ResolveAddress(NULL);
-    }
-    else
-    {
-        //!
-        // @category net
-        //
-        // Automatically search the local LAN for a multiplayer
-        // server and join it.
-        //
-
-        i = M_CheckParm("-autojoin");
-
-        if (i > 0)
-        {
-            addr = NET_FindLANServer();
-
-            if (addr == NULL)
-            {
-                I_Error("No server found on local LAN");
-            }
-        }
-
-        //!
-        // @arg <address>
-        // @category net
-        //
-        // Connect to a multiplayer server running on the given
-        // address.
-        //
-
-        i = M_CheckParmWithArgs("-connect", 1);
-
-        if (i > 0)
-        {
-            net_sdl_module.InitClient();
-            addr = net_sdl_module.ResolveAddress(myargv[i+1]);
-
-            if (addr == NULL)
-            {
-                I_Error("Unable to resolve '%s'\n", myargv[i+1]);
-            }
-        }
-    }
-
-    if (addr != NULL)
-    {
-        if (M_CheckParm("-drone") > 0)
-        {
-            connect_data->drone = true;
-        }
-
-        if (!NET_CL_Connect(addr, connect_data))
-        {
-            I_Error("D_InitNetGame: Failed to connect to %s\n",
-                    NET_AddrToString(addr));
-        }
-
-        printf("D_InitNetGame: Connected to %s\n", NET_AddrToString(addr));
-
-        // Wait for launch message received from server.
-
-        NET_WaitForLaunch();
-
-        result = true;
-    }
-#endif
-
-    return result;
+    // net_lobby() connected already, before the screen opened
+    return net_client_connected;
 }
 
 
@@ -559,10 +464,7 @@ boolean D_InitNetGame(net_connect_data_t *connect_data)
 //
 void D_QuitNetGame (void)
 {
-#ifdef FEATURE_MULTIPLAYER
-    NET_SV_Shutdown();
-    NET_CL_Disconnect();
-#endif
+    net_quit();
 }
 
 static int GetLowTic(void)
@@ -571,7 +473,6 @@ static int GetLowTic(void)
 
     lowtic = maketic;
 
-#ifdef FEATURE_MULTIPLAYER
     if (net_client_connected)
     {
         if (drone || recvtic < lowtic)
@@ -579,7 +480,6 @@ static int GetLowTic(void)
             lowtic = recvtic;
         }
     }
-#endif
 
     return lowtic;
 }

@@ -3,7 +3,7 @@
 
 const picosSettings = {
     least: 128, // MB of memory this edition needs
-    values: { volume: 100, size: "fit", look: "plain", memory: 256, network: "off", relay: "", touch: "auto" },
+    values: { volume: 100, size: "fit", look: "plain", memory: 256, network: "off", relay: "", touch: "auto", chime: "on" },
     load() {
         try {
             Object.assign(this.values, JSON.parse(localStorage.getItem("picos") || "{}"));
@@ -144,7 +144,8 @@ const picosUI = {
             row("Volume", picosElement("input", { name: "volume", type: "range", min: 0, max: 150, value: v.volume,
                 oninput: e => picosSettings.set("volume", Number(e.target.value)) })),
             row("Screen", choice("size", { fit: "As large as fits", 1: "Original size", 2: "Double size" })),
-            row("Look", choice("look", { plain: "Plain", crt: "Old monitor", green: "Green screen", amber: "Amber screen", ice: "Penguin ice" })),
+            row("Look", choice("look", { plain: "Plain", crt: "Old monitor", green: "Green screen", amber: "Amber screen", ice: "Penguin ice", night: "Northern lights", snow: "Snowfall" })),
+            row("Start sound", choice("chime", { on: "On", off: "Off" })),
             row("Touch buttons", choice("touch", { auto: "On touch screens", on: "Always", off: "Never" })),
             row("Memory", choice("memory", { ...(picosSettings.least < 512 && { 128: "128 MB", 256: "256 MB" }), 512: "512 MB", 1024: "1 GB" }, true)),
             row("Network", choice("network", { off: "Off", tabs: "Between PicOS tabs in this browser",
@@ -169,7 +170,8 @@ const picosUI = {
                     await this.receive(e.target.files);
                     await fill();
                 } }),
-                picosElement("button", { textContent: "Save all as one .tar", onclick: () => this.exportAll() })));
+                picosElement("button", { textContent: "Save all as one .tar", onclick: () => this.exportAll() }),
+                picosElement("button", { id: "b-lock", textContent: "Password...", onclick: () => { dialog.close(); this.password(); } })));
         const fill = async () => {
             const files = [...(await picosStore.list()).values()].filter(f => !f.dir);
             list.replaceChildren(...files.map(f => picosElement("li", {},
@@ -179,6 +181,53 @@ const picosUI = {
         };
         await fill();
         return dialog;
+    },
+
+    password() {
+        const locked = Boolean(picosLock.info), message = picosElement("p", { className: "small" });
+        const field = (label, name) => picosElement("label", {}, picosElement("span", { textContent: label }),
+            picosElement("input", { type: "password", name, autocomplete: "new-password" }));
+        const form = picosElement("form", {}, field(locked ? "New password" : "Password", "one"), field("Once more", "two"),
+            picosElement("button", { textContent: locked ? "Change it" : "Lock my files" }));
+        const attempt = async (password, done) => {
+            message.textContent = "Working...";
+            try {
+                await picosLock.change(password);
+                message.textContent = done;
+            } catch (e) { message.textContent = "Nothing was changed: " + e.message; }
+        };
+        form.onsubmit = e => {
+            e.preventDefault();
+            const { one, two } = form.elements;
+            if (one.value.length < 8) message.textContent = "Use at least 8 characters.";
+            else if (one.value !== two.value) message.textContent = "The two are not the same.";
+            else attempt(one.value, "Locked. PicOS asks for it at every start.");
+        };
+        this.panel("Password for your files",
+            picosElement("p", { textContent: locked ? "Your files in this browser are encrypted."
+                : "Encrypts /mnt and any frozen machine in this browser. PicOS then asks for the password at every start." }),
+            picosElement("p", { className: "small", textContent: "Nobody can recover a forgotten password: the files are lost. "
+                + "Changing it here also removes a frozen machine. Settings, such as the relay address, are not encrypted." }),
+            form,
+            ...(locked ? [picosElement("button", { id: "unlock-all", textContent: "Remove the password", onclick: () => attempt(null, "The password is gone. Files are kept as they are.") })] : []),
+            message);
+    },
+
+    // Three notes at the start. Browsers stay silent until the person has done something on the page.
+    chime() {
+        if (picosSettings.values.chime !== "on" || !window.AudioContext) return;
+        const audio = new AudioContext();
+        if (audio.state !== "running") return audio.close();
+        [523, 659, 988].forEach((pitch, i) => {
+            const note = new OscillatorNode(audio, { type: "triangle", frequency: pitch }), loud = new GainNode(audio, { gain: 0 });
+            const at = audio.currentTime + 0.05 + i * 0.13;
+            loud.gain.setValueAtTime(0.18, at);
+            loud.gain.exponentialRampToValueAtTime(0.001, at + 0.6);
+            note.connect(loud).connect(audio.destination);
+            note.start(at);
+            note.stop(at + 0.6);
+        });
+        return setTimeout(() => audio.close(), 1500);
     },
 
     download(name, data) {

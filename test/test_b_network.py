@@ -79,4 +79,5 @@ def check(name):
     return f"PASS network, {name}: tabs shared a file; the relay fetched 3 MB, and kept PicOS off the local network"
 
 
-for_each_browser(check)
+if __name__ == "__main__":
+    for_each_browser(check)

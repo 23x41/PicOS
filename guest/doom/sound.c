@@ -258,16 +258,6 @@ static void *mixer_main(void *unused)
     return NULL;
 }
 
-/* The kernel starts the Sound Blaster muted. */
-static void unmute(void)
-{
-    int full = 100 | 100 << 8, mixer_dev = open("/dev/mixer", O_RDWR);
-    if (mixer_dev < 0) return;
-    ioctl(mixer_dev, SOUND_MIXER_WRITE_VOLUME, &full);
-    ioctl(mixer_dev, SOUND_MIXER_WRITE_PCM, &full);
-    close(mixer_dev);
-}
-
 /* Effects and music share this; either can be turned off, so either may open it. */
 static int audio_open(void)
 {
@@ -290,7 +280,6 @@ static int audio_open(void)
         dsp = -1;
         return 0;
     }
-    unmute();
     pthread_mutexattr_init(&recursive);
     pthread_mutexattr_settype(&recursive, PTHREAD_MUTEX_RECURSIVE);
     pthread_mutex_init(&music_lock, &recursive);

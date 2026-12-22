@@ -1,4 +1,5 @@
 tcc -run loaded a second copy of the C library, and lost what the program printed.
+main without a return gave a stray exit status, so "a.out && ..." stopped.
 
 --- a/libtcc.c
 +++ b/libtcc.c
@@ -13,3 +14,18 @@ tcc -run loaded a second copy of the C library, and lost what the program printe
                      ret = -1;
  #endif
              } else {
+--- a/tccgen.c
++++ b/tccgen.c
+@@ -7071,6 +7071,12 @@
+     local_scope = 0;
+     rsym = 0;
+     block(NULL, NULL, 0);
++    /* C99: main returns 0 when it ends without a return. */
++    if (!strcmp(funcname, "main") && (func_vt.t & VT_BTYPE) == VT_INT) {
++        vpushi(0);
++        gv(RC_IRET);
++        vtop--;
++    }
+     nocode_wanted = 0;
+     gsym(rsym);
+     gfunc_epilog();

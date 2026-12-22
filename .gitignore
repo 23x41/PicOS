@@ -5,3 +5,4 @@ __pycache__/
 /guest/build/
 /dist/picos-full.*
 /guest/quake/build/
+/guest/arcade/build/

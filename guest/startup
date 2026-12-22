@@ -7,6 +7,9 @@ grep -q 9p /proc/filesystems && mount -t 9p -o trans=virtio,version=9p2000.L hos
 # Linux itself starts afresh each time, so installed packs go in again.
 packs start
 
+# The kernel leaves the sound card muted.
+volume start
+
 network start &
 
 # Keep later kernel messages off the screen; dmesg still has them.
