@@ -1,0 +1,13 @@
+PicOS has no other user than root.
+
+--- a/src/curses/ux_init.c
++++ b/src/curses/ux_init.c
+@@ -204,7 +204,7 @@
+ 
+ 	zoptarg = NULL;
+ 
+-#if !defined(WIN32) && !defined(__HAIKU__)
++#if 0 /* PicOS has no other user than root */
+ 	if ((getuid() == 0) || (geteuid() == 0)) {
+ 		printf("I won't run as root!\n");
+ 		os_quit(EXIT_FAILURE);

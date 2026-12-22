@@ -1,0 +1,9 @@
+#!/bin/sh
+# NetHack. Saved games and scores go to /mnt/nethack, which lasts.
+mkdir -p /mnt/nethack/save
+cd /mnt/nethack
+for f in perm record logfile xlogfile; do [ -f $f ] || : > $f; done
+rm -f *_lock # left over if PicOS was closed in the middle of a game
+[ -f options ] || echo 'OPTIONS=color,DECgraphics:0,number_pad:0,!autopickup,showexp,time' > options
+export NETHACKOPTIONS=@/mnt/nethack/options
+exec /usr/lib/picos/nethack "$@"

@@ -1,0 +1,21 @@
+#-PRE
+# NetHack's build settings for PicOS. Text screen only; its own files are read-only
+# in /usr/share/nethack, and saved games go to /mnt/nethack. $(TOOLS) comes from build-games.sh.
+PREFIX=/usr
+HACKDIR=/usr/share/nethack
+SHELLDIR=/usr/bin
+INSTDIR=/nowhere
+VARDIR=/nowhere
+CC=$(TOOLS)gcc
+AR=$(TOOLS)ar
+RANLIB=$(TOOLS)ranlib
+CFLAGS=-O2 -std=gnu17 -w -I../include -DNOTPARMDECL -DDLB -DTIMED_DELAY -DHACKDIR=\"$(HACKDIR)\" -DVAR_PLAYGROUND=\"/mnt/nethack\" -DSYSCF -DSYSCF_FILE=\"$(HACKDIR)/sysconf\"
+LINK=$(CC)
+LFLAGS=
+WINSRC=$(WINTTYSRC)
+WINOBJ=$(WINTTYOBJ)
+WINLIB=$(WINTTYLIB)
+WINTTYLIB=-lncursesw
+CHOWN=true
+CHGRP=true
+#-POST

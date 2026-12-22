@@ -1,0 +1,6 @@
+#!/bin/sh
+# adventure FILE: plays a text adventure (.z3, .z5, .z8). Saved games go to /mnt/adventure.
+[ -n "$1" ] || { echo "Usage: adventure FILE   Yours can go in /mnt; Zork is in /usr/share/adventure"; exit 1; }
+case "$1" in /*) story=$1 ;; *) story=$PWD/$1 ;; esac
+mkdir -p /mnt/adventure
+cd /mnt/adventure && exec frotz "$story"

@@ -138,7 +138,8 @@ async function picosMain() {
     }
 
     window.PICOS_ID = PICOS.sha256;
-    if (files["extras.cpio.gz"]) picosSettings.least = 256;
+    // Linux keeps all its files in memory, and gives them at most half of it.
+    if (files["extras.cpio.gz"]) picosSettings.least = 512;
     picosSettings.load();
     const frozen = await picosOffer();
     picosStatus(frozen ? "Continuing..." : "Starting Linux...");

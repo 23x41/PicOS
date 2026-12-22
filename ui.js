@@ -146,7 +146,7 @@ const picosUI = {
             row("Screen", choice("size", { fit: "As large as fits", 1: "Original size", 2: "Double size" })),
             row("Look", choice("look", { plain: "Plain", crt: "Old monitor", green: "Green screen", amber: "Amber screen", ice: "Penguin ice" })),
             row("Touch buttons", choice("touch", { auto: "On touch screens", on: "Always", off: "Never" })),
-            row("Memory", choice("memory", { ...(picosSettings.least <= 128 && { 128: "128 MB" }), 256: "256 MB", 512: "512 MB", 1024: "1 GB" }, true)),
+            row("Memory", choice("memory", { ...(picosSettings.least < 512 && { 128: "128 MB", 256: "256 MB" }), 512: "512 MB", 1024: "1 GB" }, true)),
             row("Network", choice("network", { off: "Off", tabs: "Between PicOS tabs in this browser",
                 web: "Websites that allow it", relay: "Internet through a relay" }, true)),
             relay, restart,

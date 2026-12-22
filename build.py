@@ -34,20 +34,13 @@ OVERLAY = [
     ("usr/bin/doom", "guest/doom/doom", 0o755),
     ("usr/share/doom/doom1.wad", "guest/doom/doom1.wad", 0o644),
 ]
-# The Full edition adds these from guest/build-extras.sh, with the libraries they need...
+# The Full edition adds everything in guest/build/data/root, from guest/build-games.sh, and
+# these from guest/build-extras.sh. The libraries they need come along by themselves.
 EXTRA_PROGRAMS = ["usr/bin/" + name for name in (
     "git git-receive-pack git-upload-pack gnuchess htop irssi links mc mcedit mcview micropython mpg123 nano "
     "scp sqlite3 ssh dropbearkey tmux").split()]
 EXTRA_DATA = ["usr/lib/mpg123", "usr/libexec/mc", "usr/share/mc", "etc/mc", "usr/share/irssi/themes", "usr/share/terminfo",
               "usr/share/gnuchess", "etc/ssl"]
-# ...and the big games, from guest/build-games.sh.
-EXTRA_GAMES = [
-    ("usr/bin/quake", "guest/quake/launch", 0o755),
-    ("usr/lib/picos/quake", "guest/quake/build/quake", 0o755),
-    ("usr/share/quake/id1/pak0.pak", "guest/build/data/pak0.pak", 0o644),
-    ("usr/bin/freedoom", "guest/doom/freedoom", 0o755),
-    ("usr/share/doom/freedoom1.wad", "guest/build/data/freedoom1.wad", 0o644),
-]
 BOOTLOADER = ["isolinux.bin", "ldlinux.c32", "isohdpfx.bin"]
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 SECTOR = 2048
@@ -125,10 +118,10 @@ def neutral(data):
 
 def extra_files():
     """What the Full edition adds, as (path in Linux, data or link target, mode)."""
-    top = ROOT / "guest/build/extras/target"
+    extras, games = ROOT / "guest/build/extras/target", ROOT / "guest/build/data/root"
     found = {}
 
-    def take(path):
+    def take(path, top=extras):
         path = Path(path)
         file = top / path
         if str(path) in found:
@@ -136,11 +129,13 @@ def extra_files():
         if file.is_symlink():
             target = str(file.readlink())
             found[str(path)] = target, 0o777
+            if top == games:
+                return  # it may point to what the kernel has
             where = Path(target.lstrip("/")) if target.startswith("/") else path.parent / target
             take(file.resolve().relative_to(top.resolve()) if where.name else where)
         elif file.is_dir():
             for inside in sorted(file.iterdir()):
-                take(path / inside.name)
+                take(path / inside.name, top)
         else:
             data = neutral(file.read_bytes())
             found[str(path)] = data, 0o755 if file.stat().st_mode & 0o100 else 0o644
@@ -148,10 +143,11 @@ def extra_files():
                 listing = subprocess.run(["readelf", "-d", file], capture_output=True, text=True, check=True).stdout
                 for library in re.findall(r"\(NEEDED\).*\[(.*)\]", listing):
                     if not library.startswith(("libc.so", "ld-musl")):  # the kernel's own files have these
-                        take(next(d / library for d in (Path("usr/lib"), Path("lib")) if (top / d / library).exists()))
+                        take(next(d / library for d in (Path("usr/lib"), Path("lib")) if (extras / d / library).exists()))
 
     for path in EXTRA_PROGRAMS + EXTRA_DATA:
         take(path)
+    take("usr", games)
     # Git comes as several identical programs: keep one, and link the rest to it.
     first = {}
     for path, (data, mode) in sorted(found.items()):
@@ -162,7 +158,7 @@ def extra_files():
     for path, data, _ in files:
         assert str(Path.home()) not in str(data) if isinstance(data, str) else str(Path.home()).encode() not in data, \
             f"{path} names the home folder"
-    return files + [(p, (ROOT / f).read_bytes(), m) for p, f, m in EXTRA_GAMES]
+    return files
 
 
 def load_parts(full=False):

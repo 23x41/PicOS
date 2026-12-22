@@ -41,6 +41,24 @@ local function run(item)
     raw(true)
 end
 
+-- The files a menu line offers, as lines of their own.
+local function choices(item)
+    local found = {}
+    for _, folder in ipairs(item.folders) do
+        local list = io.popen("ls '" .. folder .. "' 2>/dev/null")
+        for name in list:lines() do
+            for _, ending in ipairs(item.files) do
+                if name:lower():match("%." .. ending .. "$") then
+                    local quoted = "'" .. (folder .. "/" .. name):gsub("'", "'\\''") .. "'"
+                    found[#found + 1] = { name:gsub("%c", "?"):sub(1, 34), item[2] .. " " .. quoted, nil, item[4] }
+                end
+            end
+        end
+        list:close()
+    end
+    return found
+end
+
 local function show(title, items)
     local chosen = 1
     while true do
@@ -54,6 +72,7 @@ local function show(title, items)
             local item = items[chosen]
             if item.shell then return
             elseif item.items then show(item[1], item.items)
+            elseif item.files then show(item[1], choices(item))
             else run(item) end
         end
     end

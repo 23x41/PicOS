@@ -1,0 +1,15 @@
+tcc -run loaded a second copy of the C library, and lost what the program printed.
+
+--- a/libtcc.c
++++ b/libtcc.c
+@@ -1032,7 +1032,9 @@
+             if (s1->output_type == TCC_OUTPUT_MEMORY) {
+                 ret = 0;
+ #ifdef TCC_IS_NATIVE
+-                if (NULL == dlopen(filename, RTLD_GLOBAL | RTLD_LAZY))
++                /* By its bare name, musl knows this is the C library already in use. */
++                const char *base = tcc_basename(filename);
++                if (NULL == dlopen(strcmp(base, "libc.so") ? filename : base, RTLD_GLOBAL | RTLD_LAZY))
+                     ret = -1;
+ #endif
+             } else {
