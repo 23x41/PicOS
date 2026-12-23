@@ -34,6 +34,13 @@ PicOS starts with a menu: arrows and Enter choose, `q` leaves it for the shell, 
 | Programs | BusyBox (with vi), Lua | nano, mc, htop, tmux, MicroPython, SQLite, git, a C compiler (`cc`) |
 | Network | `share` and `get` between tabs | links (web), irssi (chat), ssh |
 
+The menu's "Desktop" (or typing `desktop`) opens windows with a mouse: terminals, a file
+manager, Write for plain text, a calculator, and a Start menu with everything above. Games
+take the whole screen and then give it back. In a browser, click the screen to hand the
+mouse over, and Esc gets it back. Everything also works with the keyboard: Alt+F1 opens
+the Start menu, Alt+` goes to the next window, Alt+Q closes one. "Settings and help" on
+the desktop lists the keys. PicOS can start with the desktop: Settings, Start with.
+
 Buttons around the screen open the settings (volume, looks, touch buttons, memory,
 network), the files, and freeze the whole machine to go on later. Drop files on the
 page to put them in `/mnt`; a `.picpack` file there is an add-on, installed at each start.
@@ -74,6 +81,7 @@ These load `dist/picos.html`, a copy of `dist/picos.png`:
     python3 test/test_e_arcade.py [chromium|firefox]
     python3 test/test_f_tools.py [chromium|firefox]
     python3 test/test_g_lock.py [chromium|firefox]
+    python3 test/test_h_desktop.py [chromium|firefox] [terminal|write|files|rest]
 
 On a busy computer, `PICOS_SLOW=3` makes them wait three times as long.
 

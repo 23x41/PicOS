@@ -1,7 +1,7 @@
 /* The screen, keyboard and mouse for games on PicOS: a Linux text console on VGA
  * hardware with no framebuffer driver. Switches the VGA to mode 13h (320x200, 256
- * colours) by programming its registers, reads raw keys from the console, and puts
- * the text screen back on exit. Must run as root.
+ * colours), or 12h (640x480, 16 colours) for the desktop, by programming its registers,
+ * reads raw keys from the console, and puts the text screen back on exit. Must run as root.
  *
  * Licensed under GPL-2.0-or-later. */
 #include <errno.h>
@@ -31,10 +31,19 @@ static const struct vga mode13 = {
     .ac = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0x41, 0, 15, 0, 0 },
 };
 
+static const struct vga mode12 = {
+    .misc = 0xE3,
+    .seq = { 3, 1, 15, 0, 6 },
+    .crtc = { 0x5F, 0x4F, 0x50, 0x82, 0x54, 0x80, 0x0B, 0x3E, 0, 0x40, 0, 0, 0, 0, 0, 0,
+              0xEA, 0x8C, 0xDF, 0x28, 0, 0xE7, 0x04, 0xE3, 0xFF },
+    .gc = { 0, 0, 0, 0, 0, 0, 5, 15, 0xFF },
+    .ac = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 1, 0, 15, 0, 0 },
+};
+
 static struct vga text_mode;
 static struct termios text_termios;
 static const char *program;
-static int tty = -1, mouse = -1, text_kbmode, active;
+static int tty = -1, mouse = -1, wheel, wheel_turned, text_kbmode, active;
 static volatile unsigned *vram;
 static unsigned shown[PIXELS / 4];
 static unsigned char font[FONT];
@@ -96,6 +105,9 @@ void screen_close(void)
     ioctl(tty, KDSETMODE, KD_TEXT); /* the kernel redraws its text here */
     ioctl(tty, KDSKBMODE, text_kbmode);
     tcsetattr(tty, TCSAFLUSH, &text_termios);
+    close(tty);
+    if (mouse >= 0) close(mouse);
+    tty = mouse = -1;
 }
 
 static void on_signal(int sig)
@@ -110,29 +122,31 @@ static void fail(const char *what)
     exit(1);
 }
 
-void screen_open(const char *name)
+static void open_mode(const char *name, const struct vga *mode)
 {
+    static int before;
     static const int fatal[] = { SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT };
     struct termios raw;
     unsigned i;
     int mem;
 
     program = name;
-    tty = open("/dev/tty", O_RDWR | O_NONBLOCK);
+    tty = open("/dev/tty", O_RDWR | O_NONBLOCK | O_CLOEXEC);
     if (tty < 0 || ioctl(tty, KDGKBMODE, &text_kbmode)) {
-        fprintf(stderr, "%s: run this on the PicOS screen, not a serial line\n", name);
+        fprintf(stderr, getenv("PICOS_DESKTOP") ? "%s needs the whole screen: choose it in the desktop's Start menu\n"
+                                                : "%s: run this on the PicOS screen, not a serial line\n", name);
         exit(1);
     }
     if (iopl(3)) fail("VGA ports (are you root?)");
     if ((mem = open("/dev/mem", O_RDWR | O_SYNC)) < 0) fail("/dev/mem");
-    vram = mmap(NULL, 0x10000, PROT_READ | PROT_WRITE, MAP_SHARED, mem, 0xA0000);
+    if (!vram) vram = mmap(NULL, 0x10000, PROT_READ | PROT_WRITE, MAP_SHARED, mem, 0xA0000);
     if (vram == MAP_FAILED) fail("VGA memory");
     close(mem);
     tcgetattr(tty, &text_termios);
     vga_save(&text_mode);
 
     active = 1;
-    atexit(screen_close);
+    if (!before++) atexit(screen_close);
     for (i = 0; i < sizeof fatal / sizeof *fatal; i++) signal(fatal[i], on_signal);
 
     raw = text_termios;
@@ -143,9 +157,68 @@ void screen_open(const char *name)
     ioctl(tty, KDSETMODE, KD_GRAPHICS); /* keeps the kernel off the VGA */
     open_font_plane();
     for (i = 0; i < FONT; i++) font[i] = ((volatile unsigned char *)vram)[i];
-    vga_load(&mode13);
+    vga_load(mode);
     for (i = 0; i < PIXELS / 4; i++) vram[i] = 0;
-    mouse = open("/dev/input/mice", O_RDONLY | O_NONBLOCK); /* missing is fine */
+    wheel = mode == &mode12;
+    mouse = open("/dev/input/mice", (wheel ? O_RDWR : O_RDONLY) | O_NONBLOCK | O_CLOEXEC); /* missing is fine */
+    if (wheel && mouse >= 0) {
+        /* What a PS/2 driver sends to get a wheel mouse's four bytes; then take the answer off the line. */
+        static const unsigned char ask[] = { 0xF3, 200, 0xF3, 100, 0xF3, 80 };
+        unsigned char answer[8];
+        if (write(mouse, ask, sizeof ask) != sizeof ask) wheel = 0;
+        while (read(mouse, answer, sizeof answer) > 0) { }
+    }
+}
+
+void screen_open(const char *name) { open_mode(name, &mode13); }
+
+static unsigned char wide_shown[WIDE_WIDTH * WIDE_HEIGHT] __attribute__((aligned(4)));
+static unsigned char planes[4][WIDE_WIDTH * WIDE_HEIGHT / 8];
+
+void screen_open_wide(const char *name)
+{
+    memset(wide_shown, 0, sizeof wide_shown);
+    memset(planes, 0, sizeof planes);
+    open_mode(name, &mode12);
+}
+
+/* Here each byte of video memory holds one bit of 8 pixels, in four layers. */
+void screen_draw_wide(const void *pixels, int top, int bottom)
+{
+    static unsigned short changed[WIDE_WIDTH * WIDE_HEIGHT / 8];
+    const unsigned *frame = pixels;
+    unsigned *seen = (unsigned *)wide_shown;
+    int n = 0;
+    for (int at = top * WIDE_WIDTH / 8; at < bottom * WIDE_WIDTH / 8; at++)
+        if (frame[at * 2] != seen[at * 2] || frame[at * 2 + 1] != seen[at * 2 + 1]) {
+            seen[at * 2] = frame[at * 2];
+            seen[at * 2 + 1] = frame[at * 2 + 1];
+            changed[n++] = at;
+        }
+    for (int p = 0; p < 4 && n; p++) {
+        outw(0x100 << p | 2, 0x3C4); /* write this layer only */
+        for (int i = 0; i < n; i++) {
+            int at = changed[i];
+            /* The multiplication gathers one bit from each of four bytes. */
+            unsigned a = (seen[at * 2] >> p & 0x01010101) * 0x08040201 >> 24 & 15;
+            unsigned b = (seen[at * 2 + 1] >> p & 0x01010101) * 0x08040201 >> 24 & 15;
+            unsigned char bits = a << 4 | b;
+            if (bits != planes[p][at]) ((volatile unsigned char *)vram)[at] = planes[p][at] = bits;
+        }
+    }
+}
+
+void screen_files(int *keys, int *mice)
+{
+    *keys = tty;
+    *mice = mouse;
+}
+
+int screen_wheel(void)
+{
+    int turned = wheel_turned;
+    wheel_turned = 0;
+    return turned;
 }
 
 const unsigned char *screen_font(void) { return font; }
@@ -180,8 +253,9 @@ int screen_key(int *pressed)
 
 int screen_mouse(int *right, int *down, int *buttons)
 {
-    signed char packet[3];
-    if (mouse < 0 || read(mouse, packet, 3) != 3) return 0;
+    signed char packet[4];
+    if (mouse < 0 || read(mouse, packet, 3 + wheel) != 3 + wheel) return 0;
+    if (wheel) wheel_turned += packet[3];
     *buttons = packet[0] & 7;
     *right = packet[1];
     *down = -packet[2];

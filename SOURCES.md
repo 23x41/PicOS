@@ -16,6 +16,7 @@ together with what is in the repository itself. All license texts are in `LICENS
 | ISOLINUX 6.04 | `picos-sources.tar`: `syslinux/`, Debian's source package |
 | Doom, its music player and drivers | `guest/doom/`, `guest/screen/` |
 | Our own games and tools (`arcade`) | `guest/arcade/`, `guest/screen/`, GPL-2.0-or-later. Its small font is the Linux kernel's 6x8 font, and it reads and writes pictures with the stb libraries (public domain or MIT) |
+| The desktop | `guest/desktop/`, `guest/screen/`, GPL-2.0-or-later. Its terminals use the Linux kernel's 6x10 font |
 
 v86 (BSD-2-Clause), musl and Lua (MIT) only need their notices. `doom1.wad` is id
 Software's shareware episode: free to pass on unmodified, not to sell.
@@ -40,7 +41,7 @@ Software's shareware episode: free to pass on unmodified, not to sell.
 
 ## Rebuilding
 
-`guest/build.sh`, then `make -C guest/doom`, `make -C guest/arcade` and `python3 build.py`.
+`guest/build.sh`, then `make -C guest/doom`, `make -C guest/arcade`, `make -C guest/desktop` and `python3 build.py`.
 For the Full edition also `guest/build-extras.sh`, `guest/build-games.sh` and
 `python3 build.py --full`. `guest/collect-sources.sh` makes `picos-sources.tar`.
 The compiler is Bootlin's `x86-i686--musl--stable-2025.08-1`, which Buildroot

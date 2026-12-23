@@ -52,7 +52,8 @@ function picosBoot(files, frozen) {
         vga_bios: image("vgabios.bin"),
         bzimage: image("bzimage.bin"),
         initrd: { buffer: initrd.buffer },
-        cmdline: "tsc=reliable mitigations=off random.trust_cpu=on picos.net=" + (network ? settings.network : "off"),
+        cmdline: "tsc=reliable mitigations=off random.trust_cpu=on picos.net=" + (network ? settings.network : "off")
+            + " picos.start=" + settings.start + " picos.tz=" + new Date().getTimezoneOffset(),
         net_device: { type: "ne2k", ...network },
         ...(frozen && { initial_state: { buffer: frozen } }),
         filesystem: {},

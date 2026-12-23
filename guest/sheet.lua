@@ -264,7 +264,7 @@ local function draw(typed)
         end
         io.write("\27[K\r\n")
     end
-    io.write("\27[90m", note or "Type to fill a cell. = starts a formula: =A1*2, =sum(A1:A9)  Ctrl+S saves, Esc leaves", "\27[0m\27[K")
+    io.write("\27[90m", note or "Type to fill a cell, = for a formula: =A1*2, =sum(A1:A9). Ctrl+S saves, Esc ends", "\27[0m\27[K")
     io.flush()
 end
 

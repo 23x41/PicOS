@@ -3,7 +3,7 @@
 
 const picosSettings = {
     least: 128, // MB of memory this edition needs
-    values: { volume: 100, size: "fit", look: "plain", memory: 256, network: "off", relay: "", touch: "auto", chime: "on" },
+    values: { volume: 100, size: "fit", look: "plain", memory: 256, network: "off", relay: "", touch: "auto", chime: "on", start: "menu" },
     load() {
         try {
             Object.assign(this.values, JSON.parse(localStorage.getItem("picos") || "{}"));
@@ -116,7 +116,7 @@ const picosUI = {
         const v = picosSettings.values;
         const row = (label, control) => picosElement("label", {}, picosElement("span", { textContent: label }), control);
         const restart = picosElement("p", { hidden: !this.changed },
-            "Memory and network changes start with the next boot. ",
+            "Changes to memory, network and what to start with need a restart. ",
             picosElement("button", { textContent: "Restart now", onclick: () => this.restart() }));
         const choice = (name, options, needsRestart) => {
             const select = picosElement("select", {
@@ -146,6 +146,7 @@ const picosUI = {
             row("Screen", choice("size", { fit: "As large as fits", 1: "Original size", 2: "Double size" })),
             row("Look", choice("look", { plain: "Plain", crt: "Old monitor", green: "Green screen", amber: "Amber screen", ice: "Penguin ice", night: "Northern lights", snow: "Snowfall" })),
             row("Start sound", choice("chime", { on: "On", off: "Off" })),
+            row("Start with", choice("start", { menu: "The menu", desktop: "The desktop" }, true)),
             row("Touch buttons", choice("touch", { auto: "On touch screens", on: "Always", off: "Never" })),
             row("Memory", choice("memory", { ...(picosSettings.least < 512 && { 128: "128 MB", 256: "256 MB" }), 512: "512 MB", 1024: "1 GB" }, true)),
             row("Network", choice("network", { off: "Off", tabs: "Between PicOS tabs in this browser",

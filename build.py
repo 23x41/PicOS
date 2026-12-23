@@ -33,6 +33,7 @@ OVERLAY = [
     ("usr/sbin/network", "guest/network", 0o755),
     ("usr/bin/doom", "guest/doom/doom", 0o755),
     ("usr/bin/arcade", "guest/arcade/arcade", 0o755),
+    ("usr/bin/desktop", "guest/desktop/desktop", 0o755),
     ("usr/share/doom/doom1.wad", "guest/doom/doom1.wad", 0o644),
     ("usr/bin/sheet", "guest/sheet.lua", 0o755),
 ]

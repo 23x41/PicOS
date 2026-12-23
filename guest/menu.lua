@@ -1,6 +1,6 @@
 #!/usr/bin/lua
 -- The PicOS menu. Arrow keys or letters, Enter to choose, q for the shell.
--- Programs only show up when they are installed.
+-- Programs only show up when they are installed. "menu --list" prints them for the desktop.
 local function has(program)
     for dir in ("/usr/bin:/bin:/usr/sbin:/sbin"):gmatch("[^:]+") do
         local f = io.open(dir .. "/" .. program)
@@ -10,6 +10,18 @@ end
 
 -- { title, { label, command, what it needs, pause afterwards } ... }
 local pages = dofile("/usr/share/picos/menu.conf")
+
+if arg[1] == "--list" then
+    for _, page in ipairs(pages) do
+        for _, item in ipairs(page[2]) do
+            if not item[3] or has(item[3]) then
+                print(table.concat({ page[1], item[1], item[2], (item.full and "f" or "") .. (item[4] and "w" or ""),
+                    table.concat(item.files or {}, ","), table.concat(item.folders or {}, ",") }, "\t"))
+            end
+        end
+    end
+    return
+end
 
 local function draw(title, items, chosen)
     io.write("\27[0m\27[2J\27[H\27[?25l\n  \27[1;36m", title, "\27[0m\n\n")
@@ -86,6 +98,7 @@ for _, page in ipairs(pages) do
     end
     if #items > 0 then top[#top + 1] = { page[1], items = items } end
 end
+if has("desktop") then top[#top + 1] = { "Desktop", "desktop" } end
 top[#top + 1] = { "Shell", shell = true }
 
 io.stdout:setvbuf("full")

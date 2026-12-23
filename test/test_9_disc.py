@@ -116,7 +116,7 @@ def cd():
 def usb():
     with tempfile.TemporaryDirectory() as tmp:
         stick = shutil.copy(ISO, tmp)
-        m = Machine(tmp, ["-device", "piix3-usb-uhci", "-drive", f"if=none,id=stick,format=raw,file={stick}",
+        m = Machine(tmp, ["-device", "usb-ehci", "-drive", f"if=none,id=stick,format=raw,file={stick}",
                           "-device", "usb-storage,drive=stick,bootindex=0"])
         try:
             m.wait_serial("~% ")

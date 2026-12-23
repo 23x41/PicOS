@@ -1,15 +1,25 @@
 # Read by each new shell
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin HOME=/root PS1='\W% '
 
+# The time where you are: the page says how many minutes that is behind UTC
+tz=$(sed -n 's/.*picos\.tz=\(-\{0,1\}[0-9]\{1,4\}\).*/\1/p' /proc/cmdline)
+if [ -n "$tz" ]; then
+    sign=${tz%%[0-9]*} tz=${tz#-}
+    export TZ="<local>$sign$((tz / 60)):$((tz % 60))"
+fi
+unset tz sign
+
 # The menu, once, on the main screen
 if [ "$(tty)" = /dev/tty1 ] && [ ! -e /tmp/menu-shown ]; then
     touch /tmp/menu-shown
+    ! grep -q 'picos\.start=desktop' /proc/cmdline || desktop
     menu
 fi
 
 echo
 echo "Welcome to PicOS, the picture that boots Linux."
-echo "Type 'menu' for the menu, or 'doom' to play Doom (arrows, Ctrl, Space, Esc)."
+echo "Type 'menu' for the menu, 'desktop' for windows and a mouse,"
+echo "or 'doom' to play Doom (arrows, Ctrl, Space, Esc)."
 if grep -q ' /mnt 9p ' /proc/mounts; then
     echo "Files in /mnt, and saved games, are kept in this browser."
 else
