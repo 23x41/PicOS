@@ -9,6 +9,7 @@ const picosCartridge = {
         gb: { what: "Game Boy game", folder: "/gameboy/", menu: "Games, Game Boy" },
         ...Object.fromEntries(["z3", "z5", "z8"].map(ending => [ending,
             { what: "Text adventure", folder: "/adventure/", menu: "Games, Text adventures", full: true }])),
+        picgame: { what: "Home-made game", folder: "/gamemaker/", menu: "Games, Home-made games" },
         wad: { what: "Doom levels", folder: "/wads/", menu: "Games, Doom levels", full: true },
     },
 

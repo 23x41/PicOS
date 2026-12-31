@@ -5,10 +5,11 @@ case "$1" in
     *.gb) player=gameboy ;;
     *.z[358]) player=adventure ;;
     *.wad) player=freedoom ;;
-    *) echo "Usage: cartridge FILE.gb, .z3, .z5, .z8 or .wad"; exit 1 ;;
+    *.picgame) player="maker play" ;;
+    *) echo "Usage: cartridge FILE.gb, .z3, .z5, .z8, .wad or .picgame"; exit 1 ;;
 esac
 # Only one program at a time can draw on the whole screen.
-if pidof desktop doom quake gameboy arcade paint tracker view >/dev/null; then
+if pidof desktop doom quake gameboy arcade paint tracker view maker >/dev/null; then
     echo "cartridge: busy"
     exit 1
 fi
@@ -16,6 +17,6 @@ echo "cartridge: playing"
 exec </dev/null >/dev/null 2>&1
 # openvt cannot go back by itself: Linux closes the new screen when the game ends.
 before=$(cat /sys/class/tty/tty0/active)
-openvt -s -w -- sh -c '"$@" || { echo; echo "Press Enter to go back."; read -r _; }' sh "$player" "$1"
+openvt -s -w -- sh -c '"$@" || { echo; echo "Press Enter to go back."; read -r _; }' sh $player "$1"
 chvt "${before#tty}"
 deallocvt

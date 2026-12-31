@@ -1,0 +1,137 @@
+# Your first game
+
+Choose "New game", give it a name, and press F5. A penguin swims after a fish.
+Esc comes back to the text. That text is the game: change something, press F5
+again, and see what happens. You cannot break anything.
+
+Try these:
+    100 * time        is how fast the penguin goes. Make it 300.
+    clear(navy)       is the colour of the water. Make it clear(sky).
+    sprite(4, ...     is the fish. Make it sprite(8, ...
+
+After a mistake the game stops, and you see the line with the mistake.
+
+# How a game works
+
+A game is written in Lua. PicOS looks for three parts, and calls them for you:
+
+    function start()          once, when the game begins
+    function update(time)     50 times a second: move things here
+    function draw()           after each update: draw everything here
+
+"time" is how many seconds went by, usually 0.02. Something that moves by
+    x = x + 100 * time
+goes 100 dots a second, on a fast computer and on a slow one.
+
+The screen is 320 dots wide (WIDTH) and 200 high (HEIGHT). x counts from the
+left, and y from the top. Draw what is behind first.
+
+# Drawing
+
+    clear(navy)                    fills the screen with a colour
+    sprite(1, x, y)                a sprite, 16 x 16 dots
+    sprite(1, x, y, true)          the same, looking the other way
+    sprite(1, x, y, false, 3)      the same, three times as large
+    box(x, y, w, h, red)           a filled box, w wide and h high
+    frame(x, y, w, h, red)         only its edge
+    circle(x, y, r, red)           a filled circle around x, y
+    line(x1, y1, x2, y2, red)      a line from one place to another
+    dot(x, y, red)                 one dot
+
+    write("Hello", x, y, white)    words
+    small("Hello", x, y, white)    smaller words
+    middle("Hello", y, white)      words in the middle
+    big("Hello", y, white)         large words in the middle
+
+To put a number in a text, join them with two dots: "Score " .. score
+
+Colours: black white grey dark red orange yellow green cyan blue purple pink
+         navy brown sky forest
+    colour(255, 128, 0)            mixes one: red, green and blue, 0 to 255
+
+# Sprites
+
+F3 opens them in Paint. The dotted lines show where each sprite is, and at the
+bottom left is the number of the one under the pointer. G hides the lines.
+Everything in the colour of the top left corner is see-through.
+Ctrl+S saves, and Esc comes back.
+
+# Keys and mouse
+
+    key("left")                    is this key down now?
+    pressed("space")               did it go down just now?
+    x, y, down = mouse()           where the mouse is, and is its button down
+
+Keys: left right up down space enter ctrl shift tab, a to z, and 0 to 9.
+On a phone the buttons are the arrows, enter, space ("Open"), ctrl ("Fire").
+Esc always leaves the game.
+
+# Sound
+
+    beep(440)                      a short tone; higher numbers sound higher
+    beep(440, 0.5)                 half a second long
+    beep(440, 0.5, 880)            and going up on the way
+    beep(440, 0.5, 100, "noise")   a crash. There is also "soft"
+    music()                        plays your song, over and over
+    music(false)                   stops it
+
+F4 opens your song in the tracker. Ctrl+S saves it, and Esc comes back.
+
+# Other helpers
+
+    random(1, 6)                   a whole number from 1 to 6
+    touching(a, b)                 do two things touch? Each has an x and a y,
+                                   and a w and h when it is not 16 x 16
+    best(score)                    keeps the score if it is the best so far
+    best()                         the best score so far
+    print(x)                       shows x below the text, after the game
+    stop()                         ends the game
+
+# A little Lua
+
+    score = 0                      gives something a name
+    penguin = { x = 10, y = 20 }   a thing with an x and a y
+    penguin.x = penguin.x + 1      changes one of them
+
+    if score > 10 then             only when something is true
+      beep(880)
+    elseif score == 10 then        == asks, and = changes
+      beep(440)
+    else                           ~= means "is not"
+      beep(220)
+    end
+
+    for i = 1, 10 do               ten times, with i from 1 to 10
+      sprite(1, i * 20, 50)
+    end
+
+    fishes = {}                    an empty list
+    table.insert(fishes, { x = 5, y = 5 })
+    for i, fish in ipairs(fishes) do
+      sprite(4, fish.x, fish.y)    everything in the list, one by one
+    end
+    table.remove(fishes, 1)        takes the first one out
+    #fishes                        how many there are
+
+    -- This is a note for yourself: Lua skips it
+
+Lua's string, table and math are there too, such as math.floor(x).
+
+# Take one apart
+
+The examples are ordinary games: open one, and you get a copy to change.
+"Fish rain" shows lists, "Snowball fight" shows two lists that meet, and
+"Ice climb" shows jumping, walls, and levels that you can draw with letters.
+
+# Give it to someone
+
+F7 packs the game into one file. Then press "Files" above the screen, and
+"Cartridge" next to your game. You get a picture of a cartridge with the game
+inside. Whoever drops that picture on PicOS can play it, and take it apart.
+
+# Keys in the editor
+
+    Shift + arrows   choose text       Ctrl+C, Ctrl+X, Ctrl+V   copy, cut, paste
+    Ctrl+Z           undo              Ctrl+A   choose everything
+    Ctrl+F           find              Ctrl+Home, Ctrl+End   top, bottom
+    Tab              two spaces        F2 or Ctrl+S   save

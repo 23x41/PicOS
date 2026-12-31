@@ -50,6 +50,7 @@ jobs:
           - a_page b_network g_lock
           - d_doom_net e_arcade f_tools l_cartridge
           - h_desktop k_picture m_secret n_machine
+          - o_maker
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

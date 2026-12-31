@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 
 #include "kit.h"
+#include "maker.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -57,6 +58,13 @@ static unsigned char *load_scaled(const char *name, int w, int h, int grow, int 
         }
     stbi_image_free(in);
     return out;
+}
+
+unsigned char *picture_load(const char *path, int *w, int *h)
+{
+    int parts;
+    if (!stbi_info(path, w, h, &parts) || (long long)*w * *h > 4000000) return NULL;
+    return stbi_load(path, w, h, &parts, 4);
 }
 
 /* ---- view ---- */
@@ -115,26 +123,29 @@ void play_view(void)
 
 /* ---- paint ---- */
 
-enum { PW = 272, PH = 172, PX = 44, PY = 4, COLOURS = 40, FIRST = 32, UNDO = 12 };
+enum { PW = 272, PH = 172, PX = 44, PY = 4, COLOURS = PAINT_COLOURS, FIRST = 32, UNDO = 12 };
 enum { PENCIL, BRUSH, SPRAY, LINE, RECT, OVAL, FILL, PICK, TOOLS };
 
 static unsigned char picture[PH][PW], before[UNDO][PH][PW], shape[PH][PW];
 static int undos, redos, changed;
 static char path[256];
 
-static void colours(void)
+void paint_colour(int index, int i)
 {
     static const unsigned char greys[8] = { 0, 36, 73, 109, 146, 182, 219, 255 };
-    for (int i = 0; i < COLOURS; i++) {
-        if (i < 8) { kit_colour(FIRST + i, greys[i], greys[i], greys[i]); continue; }
-        /* Eight hues, from dark to pale */
-        static const unsigned char hue[8][3] = { { 235, 50, 45 }, { 245, 135, 30 }, { 250, 215, 50 }, { 70, 185, 70 }, { 50, 190, 200 }, { 50, 100, 225 }, { 140, 70, 205 }, { 235, 95, 165 } };
-        const unsigned char *h = hue[i % 8];
-        static const float dark[4] = { 0.45f, 0.72f, 1, 1 };
-        int row = i / 8 - 1;
-        float d = dark[row], pale = row == 3 ? 0.6f : 0;
-        kit_colour(FIRST + i, h[0] * d + (255 - h[0]) * pale, h[1] * d + (255 - h[1]) * pale, h[2] * d + (255 - h[2]) * pale);
-    }
+    if (i < 8) { kit_colour(index, greys[i], greys[i], greys[i]); return; }
+    /* Eight hues, from dark to pale */
+    static const unsigned char hue[8][3] = { { 235, 50, 45 }, { 245, 135, 30 }, { 250, 215, 50 }, { 70, 185, 70 }, { 50, 190, 200 }, { 50, 100, 225 }, { 140, 70, 205 }, { 235, 95, 165 } };
+    const unsigned char *h = hue[i % 8];
+    static const float dark[4] = { 0.45f, 0.72f, 1, 1 };
+    int row = i / 8 - 1;
+    float d = dark[row], pale = row == 3 ? 0.6f : 0;
+    kit_colour(index, h[0] * d + (255 - h[0]) * pale, h[1] * d + (255 - h[1]) * pale, h[2] * d + (255 - h[2]) * pale);
+}
+
+static void colours(void)
+{
+    for (int i = 0; i < COLOURS; i++) paint_colour(FIRST + i, i);
     kit_colours();
 }
 
@@ -222,7 +233,7 @@ void play_paint(void)
     static const char *const names[TOOLS] = { "Pencil", "Brush", "Spray", "Line", "Box", "Oval", "Fill", "Pick" };
     static const short keys[TOOLS] = { KEY_P, KEY_B, KEY_S, KEY_L, KEY_R, KEY_O, KEY_F, KEY_K };
     static const char *const pointer[] = { "#", "##", "#w#", "#ww#", "#www#", "#wwww#", "#ww###", "##w#", "# #w#", "   #" };
-    int tool = PENCIL, colour = FIRST, size = 3, x0 = 0, y0 = 0, lx = 0, ly = 0, drawing = 0, asking = 0, was = 0;
+    int tool = PENCIL, colour = FIRST, size = 3, x0 = 0, y0 = 0, lx = 0, ly = 0, drawing = 0, asking = 0, was = 0, grid;
     char words[80], said[80] = "";
 
     colours();
@@ -247,6 +258,8 @@ void play_paint(void)
         if (stat(path, &there)) break;
     }
     mkdir("/mnt/pictures", 0755);
+    /* The game maker's sprites are 16 x 16 parts of one picture: G shows where they are. */
+    grid = kit_file && strstr(kit_file, "sprites.png");
     mouse_x = W / 2;
     mouse_y = H / 2;
 
@@ -276,6 +289,7 @@ void play_paint(void)
         } else {
             for (int i = 0; i < TOOLS; i++) if (hit[keys[i]]) tool = i;
             if (hit[KEY_U]) step_back(-1);
+            if (hit[KEY_G]) grid = !grid;
             if (hit[KEY_LEFTBRACE] && size > 1) size--;
             if (hit[KEY_RIGHTBRACE] && size < 24) size++;
         }
@@ -322,6 +336,14 @@ void play_paint(void)
 
         memset(canvas, NAVY, sizeof canvas);
         for (int j = 0; j < PH; j++) memcpy(canvas + (PY + j) * W + PX, to[j], PW);
+        if (grid) {
+            for (int j = 0; j < PH / 16 * 16; j++)
+                for (int i = j % 16 ? 15 : 0; i < PW; i += j % 16 ? 16 : 2) if ((i + j) % 2 || !(j % 16)) canvas[(PY + j) * W + PX + i] = FIRST + 4;
+            if (inside && y < PH / 16 * 16) {
+                snprintf(words, sizeof words, "No %d", y / 16 * (PW / 16) + x / 16 + 1);
+                small(4, 166, words, YELLOW);
+            }
+        }
         for (int i = 0; i < TOOLS; i++) {
             box(2, PY + i * 14, 39, 12, i == tool ? BLUE : DARK);
             small(4, PY + 2 + i * 14, names[i], i == tool ? WHITE : GREY);

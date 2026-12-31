@@ -15,6 +15,7 @@
 #include "../screen/audio.h"
 #include "../screen/screen.h"
 #include "kit.h"
+#include "maker.h"
 #include "small_font.h" /* from the Linux kernel */
 
 enum { RATE = 22050, VOICES = 6 };
@@ -277,6 +278,7 @@ int main(int argc, char **argv)
     kit_files = argv + 1;
     kit_file = argv[1];
     if (!strcmp(name, "volume")) return volume(kit_file);
+    if (!strcmp(name, "maker")) return maker(argc, argv);
     for (unsigned i = 0; i < sizeof programs / sizeof *programs; i++)
         if (!strcmp(name, programs[i].name)) {
             kit_open(name);
@@ -284,6 +286,6 @@ int main(int argc, char **argv)
             audio_close();
             return 0;
         }
-    fprintf(stderr, "Usage: arcade floe, blocks, snake, tracker, paint or view\n");
+    fprintf(stderr, "Usage: arcade floe, blocks, snake, tracker, paint, view or maker\n");
     return 1;
 }

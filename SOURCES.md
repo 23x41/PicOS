@@ -17,7 +17,7 @@ together with what is in the repository itself. All license texts are in `LICENS
 | GRUB 2.14 (starts the ISO by UEFI), GPL-3.0-or-later | Kali's package 2.14-2+kali1, complete: https://gitlab.com/kalilinux/packages/grub2/-/archive/kali/2.14-2+kali1/grub2-kali-2.14-2+kali1.tar.gz (commit ed9f115). Script: `guest/build-efi.sh` |
 | ISOLINUX 6.04 | `picos-sources.tar`: `syslinux/`, Debian's source package |
 | Doom, its music player and drivers | `guest/doom/`, `guest/screen/` |
-| Our own games and tools (`arcade`) | `guest/arcade/`, `guest/screen/`, GPL-2.0-or-later. Its small font is the Linux kernel's 6x8 font, and it reads and writes pictures with the stb libraries (public domain or MIT) |
+| Our own games and tools (`arcade`) | `guest/arcade/`, `guest/screen/`, GPL-2.0-or-later. Its small font is the Linux kernel's 6x8 font, and it reads and writes pictures with the stb libraries (public domain or MIT). `maker` has Lua (MIT) inside; its examples are in `guest/gamemaker/`, and their songs come from `guest/music/songs.py` |
 | `gameboy` | our own, with Peanut-GB (MIT): `guest/gameboy/`, and `games/peanut.h` in `picos-sources.tar` |
 | The desktop | `guest/desktop/`, `guest/screen/`, GPL-2.0-or-later. Its terminals use the Linux kernel's 6x10 font |
 

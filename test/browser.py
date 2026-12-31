@@ -10,6 +10,8 @@ from selenium.webdriver.firefox.service import Service as FirefoxService
 SLOW = float(os.environ.get("PICOS_SLOW", 1))  # multiplies every timeout, for a busy computer
 ROOT = Path(__file__).resolve().parent.parent
 SCREEN = "return window.emulator?.screen_adapter?.get_text_screen().join('\\n') ?? ''"
+# WebDriver does not press Shift by itself: what to press with it, on an American keyboard
+SHIFTED = dict(zip('~!@#$%^&*()_+{}|:"<>?', "`1234567890-=[]\\;',./"))
 STATUS = "return document.getElementById('status')?.textContent ?? ''"
 
 

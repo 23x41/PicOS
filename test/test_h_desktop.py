@@ -7,11 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 
-from browser import ROOT, SLOW, browser, page, press, run, server, type_line, wait_screen, wait_shell, wait_view
+from browser import SHIFTED, ROOT, SLOW, browser, page, press, run, server, type_line, wait_screen, wait_shell, wait_view
 
 BAR = 466  # the middle of the taskbar
-# WebDriver types these without pressing Shift, and then Linux sees another key.
-SHIFTED = dict(zip('~!@#$%^&*()_+{}|:"<>?', "`1234567890-=[]\\;',./"))
 
 
 class Desk:

@@ -10,12 +10,13 @@ The page ends in <plaintext>, so a browser reads everything after it as one
 text node. The loader turns that text back into bytes. HTML parsing folds CR
 and CRLF into LF, so the page carries a table saying what each LF really was.
 """
-import base64, gzip, hashlib, io, json, re, struct, subprocess, sys, tempfile, zipfile, zlib
+import base64, gzip, hashlib, io, json, re, struct, subprocess, sys, tarfile, tempfile, zipfile, zlib
 from pathlib import Path
 
 from PIL import GifImagePlugin, Image
 
 import art as artwork
+from guest.music import songs
 
 ROOT = Path(__file__).resolve().parent
 VENDOR = ["libv86.js", "v86.wasm", "seabios.bin", "vgabios.bin", "bzimage.bin"]
@@ -40,9 +41,12 @@ OVERLAY = [
     ("usr/bin/desktop", "guest/desktop/desktop", 0o755),
     ("usr/share/doom/doom1.wad", "guest/doom/doom1.wad", 0o644),
     ("usr/bin/sheet", "guest/sheet.lua", 0o755),
+    ("usr/share/gamemaker/guide.txt", "guest/gamemaker/guide.txt", 0o644),
 ]
 # Other names for guest/arcade's one program
-ARCADE = ["volume", "tracker", "paint", "view"]
+ARCADE = ["volume", "tracker", "paint", "view", "maker"]
+# The game maker's examples, and what a new game starts with: a folder in guest/gamemaker, and its song
+GAMES = {"new": None, "Fish rain": "waddle", "Ice climb": "ice-floe", "Snowball fight": None}
 # The Full edition adds everything in guest/build/data/root, from guest/build-games.sh, and
 # these from guest/build-extras.sh. The libraries they need come along by themselves.
 EXTRA_PROGRAMS = ["usr/bin/" + name for name in (
@@ -172,6 +176,42 @@ def extra_files():
     return files
 
 
+def sprites():
+    """guest/gamemaker/sprites.txt as a picture, in the size and the colours that Paint has"""
+    # Paint's colours: 8 greys, and 8 hues, from dark to pale
+    colours = [(v, v, v) for v in (0, 36, 73, 109, 146, 182, 219, 255)]
+    hues = [(235, 50, 45), (245, 135, 30), (250, 215, 50), (70, 185, 70), (50, 190, 200), (50, 100, 225), (140, 70, 205), (235, 95, 165)]
+    for dark, pale in (0.45, 0), (0.72, 0), (1, 0), (1, 0.6):
+        colours += [tuple(int(v * dark + (255 - v) * pale) for v in hue) for hue in hues]
+    letters = dict(zip(".kDgsW" "ncfN" "royGb" "RYCBP", [1, 0, 2, 4, 6, 7] + [9, 20, 19, 17] + [24, 25, 26, 27, 29] + [32, 34, 36, 37, 39]))
+    picture = Image.new("RGB", (272, 172), colours[1])
+    lines = (ROOT / "guest/gamemaker/sprites.txt").read_text().splitlines()
+    for n in range(len(lines) // 17):
+        assert lines[n * 17].split()[0] == str(n + 1)
+        for y, line in enumerate(lines[n * 17 + 1:n * 17 + 17]):
+            assert len(line) == 16, lines[n * 17]
+            for x, letter in enumerate(line):
+                picture.putpixel((n % 17 * 16 + x, n // 17 * 16 + y), colours[letters[letter]])
+    out = io.BytesIO()
+    picture.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def make_games():
+    """The game maker's games, packed as guest/arcade/maker.c does it: (path in Linux, data, mode)"""
+    for name, song in GAMES.items():
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+            files = {"game.lua": (ROOT / "guest/gamemaker" / name / "game.lua").read_bytes(), "sprites.png": sprites()}
+            if song:
+                files["song.mod"] = songs.SONGS[song]
+            for file, data in files.items():
+                info = tarfile.TarInfo(file)
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+        yield f"usr/share/gamemaker/{name}" + ".picgame" * (name != "new"), out.getvalue(), 0o644
+
+
 def load_parts(full=False):
     """Everything that goes in the ZIP, by name."""
     parts = {n: (ROOT / "vendor" / n).read_bytes() for n in VENDOR + BOOTLOADER}
@@ -181,7 +221,7 @@ def load_parts(full=False):
     for name in BOOTLOADER:
         del parts[name]  # only the ISO has it, outside the ZIP
     cpio = make_cpio([(p, (ROOT / f).read_bytes(), m) for p, f, m in OVERLAY]
-                     + [("usr/bin/" + name, "arcade", 0o777) for name in ARCADE])
+                     + [("usr/bin/" + name, "arcade", 0o777) for name in ARCADE] + list(make_games()))
     parts["overlay.cpio.gz"] = gzip.compress(cpio, 9, mtime=0)
     if full:
         parts["extras.cpio.gz"] = gzip.compress(make_cpio(extra_files()), 9, mtime=0)

@@ -34,7 +34,7 @@ PicOS starts with a menu: arrows and Enter choose, `q` leaves it for the shell, 
 |---|---|---|
 | Games | Doom, also for two to four players; Penguin Floe (3D), falling blocks, penguin line; a player for Game Boy games | Quake (LibreQuake), Freedoom and other Doom levels, NetHack, Zork I to III, chess, a Game Boy game |
 | Music | `tracker`, to write songs | `play`: MOD, XM, S3M, IT, MP3 and MIDI |
-| Make | `paint`, `view` for pictures, `sheet` for tables (CSV) | |
+| Make | `maker`, to make games; `paint`, `view` for pictures, `sheet` for tables (CSV) | |
 | Programs | BusyBox (with vi), Lua | nano, mc, htop, tmux, MicroPython, SQLite, git, a C compiler (`cc`) |
 | Network | `share` and `get` between tabs | links (web), irssi (chat), ssh |
 
@@ -56,11 +56,22 @@ photo and starts this same PicOS when it is named `.html`. It is made in your br
 nowhere. Photos are made smaller (1280 pixels at most), and what the camera noted in them, such
 as the place, is left out. So are your files and settings.
 
+## Make a game
+
+Choose Make, "Make a game" (or type `maker`), then "New game". You get a small game in Lua that
+already works: F5 plays it, F1 explains everything, F3 opens its sprites in Paint and F4 its song
+in the tracker. After a mistake you are back at the line that has it. Three examples are there to
+take apart: Fish rain, Snowball fight and Ice climb.
+
+F7 packs the game into one `.picgame` file, which can become a cartridge. Games run apart from the
+rest: they cannot reach your files or start programs. Each is a folder in `/mnt/gamemaker`.
+
 ## Game cartridges
 
 A cartridge is a picture with a game inside. Drop one on the page, and PicOS asks before it
 plays. To make one, put a game in `/mnt` (drop it on the page), then choose Files, "Cartridge":
-give it a title and, if you like, a label picture. Game Boy games (`.gb`) work in both editions;
+give it a title and, if you like, a label picture. Your own games (`.picgame`) and
+Game Boy games (`.gb`) work in both editions;
 text adventures (`.z3`, `.z5`, `.z8`) and Doom levels (`.wad`) need the Full edition.
 
 Send a cartridge as a file: apps that shrink pictures take the game out. Named `.zip` it unpacks:
@@ -131,6 +142,7 @@ These load `dist/picos.html`, a copy of `dist/picos.png`:
     python3 test/test_l_cartridge.py [chromium|firefox]  # with "full" too: the Full edition's kinds of game
     python3 test/test_m_secret.py [chromium|firefox]     # notes hidden in a picture
     python3 test/test_n_machine.py [chromium|firefox]    # frozen there, continued in the other browser
+    python3 test/test_o_maker.py [chromium|firefox] [write|play]    # the game maker, and bad games
 
 This one needs `python3 site/make.py` first:
 

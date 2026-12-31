@@ -89,7 +89,7 @@ def check(name):
             d.execute_script(DROP, "diary.txt", list(b"dear diary\n"))
             notice(d, "diary.txt")
             run(d, "x=only-in-memory; echo hi > /tmp/there")
-            type_line(d, "cat /tmp/there", "hi")
+            type_line(d, "cat /tmp/there", "\nhi ")  # not the one in "this browser"
             raw = send(d)
             assert run(d, "echo $x") == "only-in-memory\n", "sending broke the machine"
         about = json.loads(zipfile.ZipFile(io.BytesIO(raw)).read("machine.json"))
@@ -125,7 +125,7 @@ def check(name):
             # The real one goes on where it was, without this person's files or network
             page(d, "picosSettings.set('network', 'web')")
             visit(d, keep("machine.png", raw))
-            assert "hi" in wait_screen(d, "cat /tmp/there")
+            assert "\nhi " in wait_screen(d, "cat /tmp/there")
             shot(d, f"machine-visits-{name}")
             assert run(d, "echo $x; cat /mnt/diary.txt; ls /mnt | cat") == "only-in-memory\ndear diary\ndiary.txt\n"
             assert page(d, "emulator.network_adapter === undefined || emulator.network_adapter === null"), "it has a network"

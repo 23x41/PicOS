@@ -9,6 +9,7 @@
 #include <sys/stat.h>
 
 #include "kit.h"
+#include "maker.h"
 
 enum { ROWS = 64, CHANNELS = 4, SAMPLES = 31, PATTERNS = 100, RATE = 22050, MOST = 131070 };
 
@@ -245,6 +246,26 @@ static void play(int song)
     if (song) row = 0;
     tick = left_in_tick = 0;
     if (!playing) for (int c = 0; c < CHANNELS; c++) channels[c].volume = 0;
+}
+
+/* For the games of the game maker */
+int song_load(const char *name)
+{
+    if (load(name)) return 1;
+    order_length = 0;
+    return 0;
+}
+
+void song_play(int on)
+{
+    if (!order_length) return;
+    playing = 0;
+    place = 0;
+    speed = 6;
+    tempo = 125;
+    memset(channels, 0, sizeof channels);
+    if (on) play(1);
+    kit_mixer = on ? mix : NULL;
 }
 
 /* ---- The screen ---- */
