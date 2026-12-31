@@ -60,6 +60,14 @@ jobs:
         with:
           name: dist
           path: dist
+      # Firefox plays nothing without a sound card, and these computers have none
+      - name: Virtual sound card
+        if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=picos
+          pactl set-default-sink picos && pactl info
       - name: Test
         run: |
           mkdir -p shots; export SHOTS=$PWD/shots; failed=
