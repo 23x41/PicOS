@@ -113,13 +113,8 @@ async function picosUnzip(bytes, largest = Infinity) {
         if (method === 0) {
             files[name] = packed;
         } else {
-            const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
             try {
-                const pieces = [], reader = stream.getReader();
-                for (let next, total = 0; !(next = await reader.read()).done; pieces.push(next.value)) {
-                    if ((total += next.value.length) > largest) throw new Error("too large"); // a small ZIP can unpack to a huge file
-                }
-                files[name] = picosPicture.join(pieces);
+                files[name] = await picosPicture.inflate(packed, "deflate-raw", largest);
             } catch (e) {
                 throw new Error(name + " is damaged");
             }

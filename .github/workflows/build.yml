@@ -49,7 +49,7 @@ jobs:
           - 5_doom 6_save 7_sound
           - a_page b_network g_lock
           - d_doom_net e_arcade f_tools l_cartridge
-          - h_desktop k_picture
+          - h_desktop k_picture m_secret
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

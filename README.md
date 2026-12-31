@@ -66,6 +66,18 @@ text adventures (`.z3`, `.z5`, `.z8`) and Doom levels (`.wad`) need the Full edi
 Send a cartridge as a file: apps that shrink pictures take the game out. Named `.zip` it unpacks:
 the game, and `cartridge.json` with its title and checksum. Only pass on games that you may.
 
+## Secret notes
+
+A picture can also hide a note and files behind a password. Press "Picture" (or drop a picture on
+the page), then "Hide a note...": out comes a `.png` that looks the same. Whoever gets it drops it
+on PicOS, chooses "Open a note..." and types the password. About 4 MB fits at most; a small
+picture is made larger when it has to be.
+
+The contents are encrypted (AES-GCM, the key made with PBKDF2) and spread over the lowest bit of
+every colour. Nobody sees that by eye, but do not count on it against an expert, and do not share
+the original picture too. The password is what protects the note: tell it some other way, and
+choose a long one. Send the picture as a file, as apps that shrink or convert it destroy the note.
+
 ## Doom with others
 
 Set Network to "Between PicOS tabs in this browser" in the settings of each tab. Then
@@ -106,6 +118,7 @@ These load `dist/picos.html`, a copy of `dist/picos.png`:
     python3 test/test_h_desktop.py [chromium|firefox] [terminal|write|files|rest]
     python3 test/test_k_picture.py [chromium|firefox]    # your picture as the cover; needs unzip
     python3 test/test_l_cartridge.py [chromium|firefox]  # with "full" too: the Full edition's kinds of game
+    python3 test/test_m_secret.py [chromium|firefox]     # notes hidden in a picture
 
 This one needs `python3 site/make.py` first:
 

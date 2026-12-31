@@ -10,6 +10,7 @@ const picosLock = {
     ROUNDS: 600000,
 
     async derive(password, salt) {
+        if (!window.crypto?.subtle) throw new Error("this browser only encrypts on https pages and files opened from disk");
         const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password.normalize()), "PBKDF2", false, ["deriveBits"]);
         const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: this.ROUNDS }, base, 512);
         return {
@@ -86,7 +87,6 @@ const picosLock = {
     // Sets or removes (null) the password. Everything stored is written again, in one
     // step: if anything goes wrong, the old files are still there.
     async change(password) {
-        if (!window.crypto?.subtle) throw new Error("this browser only encrypts on https pages and files opened from disk");
         await picosStore.save();
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const keys = password === null ? { key: null, names: null } : await this.derive(password, salt);

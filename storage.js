@@ -83,6 +83,17 @@ window.picosStore = {
         inode.mtime = Math.floor(Date.now() / 1000);
     },
 
+    // The same, but never over another file: that gives "name 2". Returns the path it has.
+    async add(path, data) {
+        const there = await this.list(), dot = path.lastIndexOf("."), end = dot > path.lastIndexOf("/") ? dot : path.length;
+        for (let n = 1; ; n++) {
+            const as = path.slice(0, end) + (n > 1 ? " " + n : "") + path.slice(end), old = there.get(as);
+            if (old && (old.dir || old.data.length !== data.length || old.data.some((x, i) => x !== data[i]))) continue;
+            if (!old) await this.put(as, data);
+            return as;
+        }
+    },
+
     async list(dir = 0, prefix = "", found = new Map()) {
         for (const [name, id] of this.fs.GetInode(dir).direntries) {
             if (name === "." || name === "..") continue;

@@ -204,7 +204,7 @@ def newline_table(data):
 
 def page_template():
     """The page with everything but its data. It is in the ZIP too, for picture.js."""
-    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "lock.js", "ui.js", "picture.js", "cartridge.js", "page.js", "loader.js"))
+    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "lock.js", "ui.js", "picture.js", "cartridge.js", "secret.js", "page.js", "loader.js"))
     assert "</script" not in script and "<!--" not in script
     page = (ROOT / "page.html").read_text().rstrip("\n")
     page = page.replace("/*CSS*/", (ROOT / "page.css").read_text())

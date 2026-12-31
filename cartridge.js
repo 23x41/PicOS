@@ -84,7 +84,7 @@ const picosCartridge = {
         c.roundRect(76, 136, 488, 400, 10);
         c.clip();
         if (label) {
-            const picture = await createImageBitmap(label).catch(() => { throw new Error("this browser cannot open that picture"); });
+            const picture = await picosPicture.open(label);
             const scale = Math.max(488 / picture.width, 400 / picture.height), w = picture.width * scale, h = picture.height * scale;
             c.imageSmoothingEnabled = scale < 2; // small pictures keep their pixels
             c.drawImage(picture, 320 - w / 2, 336 - h / 2, w, h);
@@ -122,16 +122,11 @@ const picosCartridge = {
         return canvas;
     },
 
-    // Puts the game where the menu finds it, never over another file. Returns its path in Linux.
+    // Puts the game where the menu finds it. Returns its path in Linux.
     async install(game) {
-        const there = await picosStore.list(), dot = game.name.lastIndexOf(".");
-        for (let n = 1; ; n++) {
-            const path = game.kind.folder + game.name.slice(0, dot) + (n > 1 ? " " + n : "") + game.name.slice(dot), old = there.get(path);
-            if (old && (old.dir || picosSha256(old.data) !== picosSha256(game.data))) continue;
-            if (!old) await picosStore.put(path, game.data);
-            await picosStore.save();
-            return "/mnt" + path;
-        }
+        const path = await picosStore.add(game.kind.folder + game.name, game.data);
+        await picosStore.save();
+        return "/mnt" + path;
     },
 
     // Asks guest/cartridge, on the serial port, to play it. Resolves to "playing", "busy" or "" (no answer).

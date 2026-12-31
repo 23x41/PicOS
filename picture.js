@@ -24,14 +24,20 @@ const picosPicture = {
         return out;
     },
 
+    // Unpacks deflate, but no more than `largest` bytes: a small file can unpack to a huge one
+    async inflate(packed, format, largest = Infinity) {
+        const pieces = [], reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream(format)).getReader();
+        for (let next, total = 0; !(next = await reader.read()).done; pieces.push(next.value)) {
+            if ((total += next.value.length) > largest) throw new Error("too large");
+        }
+        return this.join(pieces);
+    },
+
+    open: file => createImageBitmap(file).catch(() => { throw new Error("this browser cannot open that picture"); }),
+
     // The picture as a new PNG: smaller if it is large, and without what a camera notes, such as the place.
     async png(file) {
-        let bitmap;
-        try {
-            bitmap = await createImageBitmap(file);
-        } catch (e) {
-            throw new Error("this browser cannot open that picture");
-        }
+        const bitmap = await this.open(file);
         const scale = Math.min(1, this.LARGEST / Math.max(bitmap.width, bitmap.height));
         // The size is near the front of the file, where a "<" would open an HTML tag: then take a pixel less.
         for (let less = 0; less < 16; less++) {
@@ -149,6 +155,10 @@ const picosPicture = {
             dialog.close();
             return picosUI.receive([file]);
         } });
+        const instead = panel => () => {
+            dialog.close();
+            picosSecret[panel](file);
+        };
         const show = chosen => {
             URL.revokeObjectURL(preview.src);
             file = chosen;
@@ -161,7 +171,10 @@ const picosPicture = {
             picosElement("p", { className: "small", textContent: "It is made here and sent nowhere. Your files and settings are not in it, "
                 + "and neither is what a camera notes in a photo, such as the place." }),
             picosElement("input", { type: "file", accept: "image/*", onchange: e => e.target.files[0] && show(e.target.files[0]) }),
-            preview, picosElement("p", {}, make, keep), message);
+            preview, picosElement("p", {}, make, keep), message,
+            picosElement("p", { textContent: "A picture can also hold a secret note, behind a password." }),
+            picosElement("button", { id: "hide-note", textContent: "Hide a note...", onclick: instead("hidePanel") }),
+            picosElement("button", { id: "open-note", textContent: "Open a note...", onclick: instead("openPanel") }));
         dialog.addEventListener("close", () => URL.revokeObjectURL(preview.src));
         show(file);
         return dialog;
