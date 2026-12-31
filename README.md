@@ -32,7 +32,7 @@ PicOS starts with a menu: arrows and Enter choose, `q` leaves it for the shell, 
 
 | | Both editions | Full edition only |
 |---|---|---|
-| Games | Doom, also for two to four players; Penguin Floe (3D), falling blocks, penguin line | Quake (LibreQuake), Freedoom, NetHack, Zork I to III, chess, Game Boy games |
+| Games | Doom, also for two to four players; Penguin Floe (3D), falling blocks, penguin line; a player for Game Boy games | Quake (LibreQuake), Freedoom and other Doom levels, NetHack, Zork I to III, chess, a Game Boy game |
 | Music | `tracker`, to write songs | `play`: MOD, XM, S3M, IT, MP3 and MIDI |
 | Make | `paint`, `view` for pictures, `sheet` for tables (CSV) | |
 | Programs | BusyBox (with vi), Lua | nano, mc, htop, tmux, MicroPython, SQLite, git, a C compiler (`cc`) |
@@ -55,6 +55,16 @@ Press "Picture", or drop one photo on the page, and PicOS makes a new `.png` tha
 photo and starts this same PicOS when it is named `.html`. It is made in your browser and sent
 nowhere. Photos are made smaller (1280 pixels at most), and what the camera noted in them, such
 as the place, is left out. So are your files and settings.
+
+## Game cartridges
+
+A cartridge is a picture with a game inside. Drop one on the page, and PicOS asks before it
+plays. To make one, put a game in `/mnt` (drop it on the page), then choose Files, "Cartridge":
+give it a title and, if you like, a label picture. Game Boy games (`.gb`) work in both editions;
+text adventures (`.z3`, `.z5`, `.z8`) and Doom levels (`.wad`) need the Full edition.
+
+Send a cartridge as a file: apps that shrink pictures take the game out. Named `.zip` it unpacks:
+the game, and `cartridge.json` with its title and checksum. Only pass on games that you may.
 
 ## Doom with others
 
@@ -95,6 +105,7 @@ These load `dist/picos.html`, a copy of `dist/picos.png`:
     python3 test/test_g_lock.py [chromium|firefox]
     python3 test/test_h_desktop.py [chromium|firefox] [terminal|write|files|rest]
     python3 test/test_k_picture.py [chromium|firefox]    # your picture as the cover; needs unzip
+    python3 test/test_l_cartridge.py [chromium|firefox]  # with "full" too: the Full edition's kinds of game
 
 This one needs `python3 site/make.py` first:
 

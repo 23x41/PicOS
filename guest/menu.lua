@@ -74,6 +74,13 @@ end
 
 local function show(title, items)
     local chosen = 1
+    if #items == 0 then
+        draw(title, { { "Nothing here yet" } })
+        io.write("\n  Drop a file on the page, or put one in /mnt.\n")
+        io.flush()
+        key()
+        return
+    end
     while true do
         draw(title, items, chosen)
         io.flush()

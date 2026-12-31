@@ -1,3 +1,11 @@
 #!/bin/sh
 # Freedoom: free levels, monsters and music for the Doom engine.
+# freedoom FILE.wad plays other levels: added to Freedoom, or alone when they are a whole game.
+case "$1" in
+    *.[Ww][Aa][Dd])
+        export DOOM_FOLDER="${1%.*}"
+        mkdir -p "$DOOM_FOLDER"
+        [ "$(head -c 4 "$1")" != IWAD ] || exec doom -iwad "$1"
+        exec doom -iwad /usr/share/doom/freedoom1.wad -file "$1" ;;
+esac
 DOOM_FOLDER=/mnt/freedoom exec doom -iwad /usr/share/doom/freedoom1.wad "$@"

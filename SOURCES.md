@@ -18,6 +18,7 @@ together with what is in the repository itself. All license texts are in `LICENS
 | ISOLINUX 6.04 | `picos-sources.tar`: `syslinux/`, Debian's source package |
 | Doom, its music player and drivers | `guest/doom/`, `guest/screen/` |
 | Our own games and tools (`arcade`) | `guest/arcade/`, `guest/screen/`, GPL-2.0-or-later. Its small font is the Linux kernel's 6x8 font, and it reads and writes pictures with the stb libraries (public domain or MIT) |
+| `gameboy` | our own, with Peanut-GB (MIT): `guest/gameboy/`, and `games/peanut.h` in `picos-sources.tar` |
 | The desktop | `guest/desktop/`, `guest/screen/`, GPL-2.0-or-later. Its terminals use the Linux kernel's 6x10 font |
 
 v86 (BSD-2-Clause), musl and Lua (MIT) only need their notices. `doom1.wad` is id
@@ -37,7 +38,6 @@ Software's shareware episode: free to pass on unmodified, not to sell.
 | NetHack 3.6.7 | NetHack General Public License | `games/nethack.tgz`. Settings: `guest/nethack/` |
 | TinyCC 0.9.27 | LGPL-2.1 | `games/tcc.tar.bz2`. Changes: `guest/tcc/` |
 | `play`, the music player | our own, with libxmp-lite (MIT) and mpg123 (LGPL-2.1) | `guest/music/`, `games/libxmp.tar.gz` |
-| `gameboy` | our own, with Peanut-GB (MIT) | `guest/gameboy/`, `games/peanut.h` |
 | Libbet and the Magic Floor 0.08 | Zlib | https://github.com/pinobatch/libbet |
 | Zork I, II and III | MIT, Microsoft | https://github.com/historicalsource |
 

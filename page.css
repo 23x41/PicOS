@@ -40,6 +40,7 @@ dialog label > :last-child { flex: 1; min-width: 0; }
 dialog ul { max-height: 40vh; overflow: auto; padding: 0; list-style: none; }
 dialog li { margin: 4px 0; overflow-wrap: anywhere; }
 #cover { display: block; max-width: 100%; max-height: 35vh; margin: 12px 0; }
+.cartridge { display: block; max-width: 100%; max-height: 38vh; margin: 0 auto; }
 #cover[hidden] { display: none; }
 .small { font-size: 13px; color: #a3abcf; }
 button, select, dialog input { padding: 6px 10px; border: 1px solid #46507a; border-radius: 4px; background: #252c50; color: #e6e9f7; font: 14px monospace; }

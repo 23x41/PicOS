@@ -30,6 +30,8 @@ OVERLAY = [
     ("usr/bin/packs", "guest/packs", 0o755),
     ("usr/share/picos/stick", "guest/stick", 0o755),
     ("usr/share/picos/switch-off", "guest/switch-off", 0o755),
+    ("usr/bin/cartridge", "guest/cartridge", 0o755),
+    ("usr/bin/gameboy", "guest/gameboy/build/gameboy", 0o755),
     ("usr/bin/share", "guest/share", 0o755),
     ("usr/bin/get", "guest/get", 0o755),
     ("usr/sbin/network", "guest/network", 0o755),
@@ -202,7 +204,7 @@ def newline_table(data):
 
 def page_template():
     """The page with everything but its data. It is in the ZIP too, for picture.js."""
-    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "lock.js", "ui.js", "picture.js", "page.js", "loader.js"))
+    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "lock.js", "ui.js", "picture.js", "cartridge.js", "page.js", "loader.js"))
     assert "</script" not in script and "<!--" not in script
     page = (ROOT / "page.html").read_text().rstrip("\n")
     page = page.replace("/*CSS*/", (ROOT / "page.css").read_text())

@@ -94,7 +94,7 @@ function picosSha256(bytes) {
 
 // Unpack the ZIP at the end of `bytes`. The front of the file may be missing, so
 // offsets are corrected by where the central directory really is.
-async function picosUnzip(bytes) {
+async function picosUnzip(bytes, largest = Infinity) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
     const end = bytes.length - 22; // build.py writes no ZIP comment
     if (end < 0 || view.getUint32(end, true) !== 0x06054B50) throw new Error("the file is cut short or was re-encoded");
@@ -115,7 +115,11 @@ async function picosUnzip(bytes) {
         } else {
             const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
             try {
-                files[name] = new Uint8Array(await new Response(stream).arrayBuffer());
+                const pieces = [], reader = stream.getReader();
+                for (let next, total = 0; !(next = await reader.read()).done; pieces.push(next.value)) {
+                    if ((total += next.value.length) > largest) throw new Error("too large"); // a small ZIP can unpack to a huge file
+                }
+                files[name] = picosPicture.join(pieces);
             } catch (e) {
                 throw new Error(name + " is damaged");
             }
@@ -139,6 +143,7 @@ async function picosMain() {
 
     window.PICOS_ID = PICOS.sha256;
     picosPicture.source = source.bytes;
+    picosCartridge.full = Boolean(files["extras.cpio.gz"]);
     picosPicture.page = new TextDecoder().decode(files["page.html"]);
     // Linux keeps all its files in memory, and gives them at most half of it.
     if (files["extras.cpio.gz"]) picosSettings.least = 512;

@@ -79,10 +79,7 @@ const picosUI = {
         addEventListener("dragover", e => e.preventDefault());
         addEventListener("drop", e => {
             e.preventDefault();
-            const files = [...e.dataTransfer.files];
-            // One picture may be meant as a cover, so ask
-            if (picosPicture.source && files.length === 1 && picosPicture.isPicture(files[0]) && !document.querySelector("dialog")) picosPicture.panel(files[0]);
-            else this.receive(files);
+            this.dropped([...e.dataTransfer.files]).catch(error => picosNotice(error.message));
         });
         this.apply();
     },
@@ -181,6 +178,8 @@ const picosUI = {
             const files = [...(await picosStore.list()).values()].filter(f => !f.dir);
             list.replaceChildren(...files.map(f => picosElement("li", {},
                 picosElement("button", { textContent: "Save", onclick: () => this.download(f.path.split("/").pop(), f.data) }),
+                ...(picosCartridge.kindOf(f.path) ? [picosElement("button", { className: "to-cartridge", textContent: "Cartridge",
+                    onclick: () => { dialog.close(); picosCartridge.panel(f); } })] : []),
                 picosElement("span", { textContent: `${f.path.slice(1)} (${f.data.length.toLocaleString("en")} bytes)` }))));
             if (!files.length) list.append(picosElement("li", { textContent: "Nothing here yet." }));
         };
@@ -241,11 +240,24 @@ const picosUI = {
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     },
 
+    // One picture alone may be a game, or meant as a cover, so ask
+    async dropped(files) {
+        const [file] = files;
+        if (files.length !== 1 || !picosPicture.isPicture(file) || document.querySelector("dialog")) return this.receive(files);
+        const game = await picosCartridge.read(new Uint8Array(await file.arrayBuffer()));
+        if (game) return picosCartridge.ask(game, file);
+        return picosPicture.source ? picosPicture.panel(file) : this.receive(files);
+    },
+
     async receive(files) {
         const names = [];
         for (const file of files) {
             const data = new Uint8Array(await file.arrayBuffer());
-            if (file.name === "picos-files.tar") {
+            const game = await picosCartridge.read(data);
+            if (game) {
+                await picosCartridge.install(game);
+                names.push(`${game.title} (in the menu: ${game.kind.menu})`);
+            } else if (file.name === "picos-files.tar") {
                 for (const f of picosUntar(data)) await picosStore.put(f.path, f.data, f.mode);
                 names.push("everything in " + file.name);
             } else {
