@@ -49,6 +49,13 @@ Buttons around the screen open the settings (volume, looks, touch buttons, memor
 network), the files, and freeze the whole machine to go on later. Drop files on the
 page to put them in `/mnt`; a `.picpack` file there is an add-on, installed at each start.
 
+## Your picture as the cover
+
+Press "Picture", or drop one photo on the page, and PicOS makes a new `.png` that shows your
+photo and starts this same PicOS when it is named `.html`. It is made in your browser and sent
+nowhere. Photos are made smaller (1280 pixels at most), and what the camera noted in them, such
+as the place, is left out. So are your files and settings.
+
 ## Doom with others
 
 Set Network to "Between PicOS tabs in this browser" in the settings of each tab. Then
@@ -87,6 +94,7 @@ These load `dist/picos.html`, a copy of `dist/picos.png`:
     python3 test/test_f_tools.py [chromium|firefox]
     python3 test/test_g_lock.py [chromium|firefox]
     python3 test/test_h_desktop.py [chromium|firefox] [terminal|write|files|rest]
+    python3 test/test_k_picture.py [chromium|firefox]    # your picture as the cover; needs unzip
 
 This one needs `python3 site/make.py` first:
 

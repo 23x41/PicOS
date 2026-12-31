@@ -182,6 +182,7 @@ def load_parts(full=False):
     parts["overlay.cpio.gz"] = gzip.compress(cpio, 9, mtime=0)
     if full:
         parts["extras.cpio.gz"] = gzip.compress(make_cpio(extra_files()), 9, mtime=0)
+    parts["page.html"] = page_template()
     parts["picos-relay.py"] = (ROOT / "picos-relay.py").read_bytes()
     return parts
 
@@ -199,13 +200,17 @@ def newline_table(data):
     return {"cr": base64.b64encode(bytes(bits)).decode(), "crlf": crlf}
 
 
-def render_page(data):
-    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "lock.js", "ui.js", "page.js", "loader.js"))
+def page_template():
+    """The page with everything but its data. It is in the ZIP too, for picture.js."""
+    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "lock.js", "ui.js", "picture.js", "page.js", "loader.js"))
     assert "</script" not in script and "<!--" not in script
     page = (ROOT / "page.html").read_text().rstrip("\n")
     page = page.replace("/*CSS*/", (ROOT / "page.css").read_text())
-    page = page.replace("/*DATA*/", json.dumps(data, separators=(",", ":")))
     return page.replace("/*SCRIPT*/", script).encode("ascii")
+
+
+def render_page(data):
+    return page_template().replace(b"/*DATA*/", json.dumps(data, separators=(",", ":")).encode(), 1)
 
 
 def page_data(parts):

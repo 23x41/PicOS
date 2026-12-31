@@ -59,6 +59,7 @@ const picosUI = {
         this.bar = picosElement("nav", { id: "bar" },
             button("b-files", "Files", "Move files in and out of /mnt", () => this.files()),
             button("b-settings", "Settings", "Sound, screen, memory, network", () => this.settings()),
+            ...(picosPicture.source ? [button("b-picture", "Picture", "Make a PicOS with your own picture as its cover", () => picosPicture.panel())] : []),
             button("b-freeze", "Freeze", "Keep the whole machine as it is now, to resume later", () => this.freeze()),
             button("b-mouse", "Mouse", "Give the mouse to PicOS. Esc gives it back", () => emulator.lock_mouse()),
             button("b-full", "Full screen", "Fill the screen", () => this.fullScreen()));
@@ -78,7 +79,10 @@ const picosUI = {
         addEventListener("dragover", e => e.preventDefault());
         addEventListener("drop", e => {
             e.preventDefault();
-            this.receive(e.dataTransfer.files);
+            const files = [...e.dataTransfer.files];
+            // One picture may be meant as a cover, so ask
+            if (picosPicture.source && files.length === 1 && picosPicture.isPicture(files[0]) && !document.querySelector("dialog")) picosPicture.panel(files[0]);
+            else this.receive(files);
         });
         this.apply();
     },
