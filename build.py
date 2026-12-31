@@ -28,6 +28,8 @@ OVERLAY = [
     ("usr/bin/menu", "guest/menu.lua", 0o755),
     ("usr/share/picos/menu.conf", "guest/menu.conf", 0o644),
     ("usr/bin/packs", "guest/packs", 0o755),
+    ("usr/share/picos/stick", "guest/stick", 0o755),
+    ("usr/share/picos/switch-off", "guest/switch-off", 0o755),
     ("usr/bin/share", "guest/share", 0o755),
     ("usr/bin/get", "guest/get", 0o755),
     ("usr/sbin/network", "guest/network", 0o755),
@@ -46,7 +48,8 @@ EXTRA_PROGRAMS = ["usr/bin/" + name for name in (
     "scp sqlite3 ssh dropbearkey tmux").split()]
 EXTRA_DATA = ["usr/lib/mpg123", "usr/libexec/mc", "usr/share/mc", "etc/mc", "usr/share/irssi/themes", "usr/share/terminfo",
               "usr/share/gnuchess", "etc/ssl"]
-BOOTLOADER = ["isolinux.bin", "ldlinux.c32", "isohdpfx.bin"]
+# Only on the disc: what starts it, by BIOS and by UEFI, and a kernel with real computers' drivers
+BOOTLOADER = ["isolinux.bin", "ldlinux.c32", "isohdpfx.bin", "efi.img", "bzimage-pc.bin"]
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 SECTOR = 2048
 # Opens near the front of the GIF and ISO: names the encoding early, as browsers
@@ -310,7 +313,7 @@ def zip_entry(name, data, stored):
 
 
 def build_iso(parts):
-    """A disc that boots Linux by itself, from CD or (on BIOS PCs) a USB stick.
+    """A disc that boots Linux by itself, from CD or a USB stick, on BIOS and UEFI PCs.
 
     The disc is laid out so its own files serve the other two formats:
       sector 0        USB boot code, then HIDE
@@ -319,6 +322,9 @@ def build_iso(parts):
       zip1, kernel    a sector ending in a ZIP header, so the kernel is also a ZIP entry
       zip2, overlay   the same for Doom and our settings
       zip3, extras    the same for what the Full edition adds
+      bzimage-pc.bin  the kernel that the disc itself starts
+      efi.img         as a second partition, for UEFI. The partition table is the old kind, as
+                      the new one (GPT) would sit where HIDE is
     After the disc's end come the ZIP's other entries and its directory.
     """
     on_disc = {"bzimage.bin": "bzimage.bin", "overlay.cpio.gz": "overlay.gz"}
@@ -326,7 +332,8 @@ def build_iso(parts):
         on_disc["extras.cpio.gz"] = "extras.gz"
     entries = {n: zip_entry(n, d, stored=n in on_disc) for n, d in parts.items()}
     initrds = ",".join("/" + name for name in list(on_disc.values())[1:])
-    config = f"default picos\nlabel picos\n  linux /bzimage.bin\n  append initrd={initrds}\n"
+    # This kernel would otherwise only find a Sound Blaster 16 that is "plug and play".
+    config = f"default picos\nlabel picos\n  linux /bzimage-pc.bin\n  append initrd={initrds} snd_sb16.isapnp=0\n"
 
     def sector_ending_in(header):
         return bytes(SECTOR - len(header)) + header
@@ -336,6 +343,7 @@ def build_iso(parts):
                     ("page.html", page)]
         for n, (part, name) in enumerate(on_disc.items(), 1):
             contents += [(f"zip{n}", sector_ending_in(entries[part][0])), (name, parts[part])]
+        contents.append(("bzimage-pc.bin", None))
         with tempfile.TemporaryDirectory() as tmp:
             tree = Path(tmp) / "disc"
             tree.mkdir()
@@ -351,6 +359,8 @@ def build_iso(parts):
                  "--modification-date=" + date, "--set_all_file_dates", date,
                  "-b", "isolinux.bin", "-c", "boot.cat", "-no-emul-boot", "-boot-load-size", "4", "-boot-info-table",
                  "-isohybrid-mbr", ROOT / "vendor/isohdpfx.bin", "-partition_cyl_align", "off", "-no-pad",
+                 "-append_partition", "2", "0xef", ROOT / "vendor/efi.img",
+                 "-eltorito-alt-boot", "-e", "--interval:appended_partition_2:all::", "-no-emul-boot",
                  *weights, tree], check=True)
             return bytearray(iso.read_bytes())
 
@@ -365,7 +375,8 @@ def build_iso(parts):
         return at, at + len(page)
 
     data = page_data(parts)
-    data["newlines"] = newline_table(b"".join(h + b for h, b, _ in entries.values()))
+    data["newlines"] = newline_table(b"".join(h + b for h, b, _ in entries.values())
+                                     + b"".join((ROOT / "vendor" / name).read_bytes() for name in ("bzimage-pc.bin", "efi.img")))
     size = -(-(len(SHOW) + len(render_page(data)) + 4096) // SECTOR) * SECTOR
     stand_in = b"PicOS page goes here".ljust(size, b".")
     disc = make_disc(stand_in)

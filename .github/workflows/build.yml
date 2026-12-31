@@ -94,13 +94,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf mtools dosfstools fdisk
       - run: pip install -r test/requirements.txt
       - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
       - run: python3 test/test_9_disc.py
+      - run: python3 test/test_j_stick.py
 
   site:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

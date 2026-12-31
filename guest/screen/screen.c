@@ -3,9 +3,13 @@
  * colours), or 12h (640x480, 16 colours) for the desktop, by programming its registers,
  * reads raw keys from the console, and puts the text screen back on exit. Must run as root.
  *
+ * On a disc started by UEFI there is no VGA, but the kernel has a framebuffer, /dev/fb0. Then
+ * the same pictures are drawn there, as large as fits in the 4:3 shape of an old monitor.
+ *
  * Licensed under GPL-2.0-or-later. */
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/fb.h>
 #include <linux/kd.h>
 #include <signal.h>
 #include <stdio.h>
@@ -47,6 +51,81 @@ static int tty = -1, mouse = -1, wheel, wheel_turned, text_kbmode, active;
 static volatile unsigned *vram;
 static unsigned shown[PIXELS / 4];
 static unsigned char font[FONT];
+
+/* The framebuffer, when there is one: its memory, and where and how large our picture is on it */
+static unsigned char *fb;
+static struct fb_var_screeninfo fb_var;
+static unsigned fb_pitch, fb_size, fb_colours[256], fb_left, fb_top, fb_wide, fb_high;
+static unsigned char fb_seen[WIDE_WIDTH * WIDE_HEIGHT] __attribute__((aligned(4)));
+static int fb_w, fb_h; /* the size of the picture before enlarging */
+
+/* Draws the rows from top up to bottom that differ from what is there, or all of them. */
+static void fb_draw(const unsigned char *pixels, int top, int bottom, int all)
+{
+    static unsigned line[8192];
+    for (int y = top; y < bottom; y++) {
+        const unsigned char *row = pixels + y * fb_w;
+        unsigned char *seen = fb_seen + y * fb_w;
+        int from = 0, to = fb_w;
+        if (!all) {
+            while (from < to && row[from] == seen[from]) from++;
+            while (to > from && row[to - 1] == seen[to - 1]) to--;
+            if (from == to) continue;
+        }
+        if (row != seen) memcpy(seen, row, fb_w);
+        unsigned left = (from * fb_wide + fb_w - 1) / fb_w, right = (to * fb_wide + fb_w - 1) / fb_w;
+        for (unsigned x = left; x < right; x++) line[x] = fb_colours[seen[x * fb_w / fb_wide]];
+        for (unsigned to_y = (y * fb_high + fb_h - 1) / fb_h; to_y < ((y + 1) * fb_high + fb_h - 1) / fb_h; to_y++)
+            memcpy(fb + (fb_top + to_y) * fb_pitch + (fb_left + left) * 4, line + left, (right - left) * 4);
+    }
+}
+
+/* The console's letters, which the VGA keeps in its own memory. Large screens have them twice as large. */
+static void fb_font(void)
+{
+    static unsigned char glyphs[512 * 64];
+    struct console_font_op op = { .op = KD_FONT_OP_GET, .width = 32, .height = 32, .charcount = 512, .data = glyphs };
+    if (ioctl(tty, KDFONTOP, &op)) return;
+    for (int ch = 0; ch < 256 && ch < (int)op.charcount; ch++)
+        for (int y = 0; y < 16; y++)
+            if (op.width <= 8) font[ch * 32 + y] = glyphs[ch * 32 + y];
+            else if (op.width == 16)
+                for (int x = 0; x < 8; x++) {
+                    const unsigned char *at = glyphs + ch * 64 + y * 4 + x / 4;
+                    if ((at[0] | at[2]) >> (6 - x % 4 * 2) & 3) font[ch * 32 + y] |= 128 >> x;
+                }
+}
+
+/* Returns 0 when there is no framebuffer: then the VGA it is. */
+static int fb_open(int wide)
+{
+    struct fb_fix_screeninfo fix;
+    int file = open("/dev/fb0", O_RDWR | O_CLOEXEC);
+    if (file < 0) return 0;
+    if (ioctl(file, FBIOGET_VSCREENINFO, &fb_var) || ioctl(file, FBIOGET_FSCREENINFO, &fix) || fb_var.bits_per_pixel != 32
+     || fb_var.xres > 8192) {
+        fprintf(stderr, "%s: this screen's colours are of a kind PicOS cannot draw\n", program);
+        exit(1);
+    }
+    fb_pitch = fix.line_length;
+    fb_size = fix.smem_len;
+    fb = mmap(NULL, fb_size, PROT_READ | PROT_WRITE, MAP_SHARED, file, 0);
+    close(file);
+    if (fb == MAP_FAILED) {
+        fb = NULL;
+        fprintf(stderr, "%s: framebuffer: %s\n", program, strerror(errno));
+        exit(1);
+    }
+    fb_w = wide ? WIDE_WIDTH : SCREEN_WIDTH;
+    fb_h = wide ? WIDE_HEIGHT : SCREEN_HEIGHT;
+    fb_high = fb_var.yres * 4 <= fb_var.xres * 3 ? fb_var.yres : fb_var.xres * 3 / 4;
+    /* Whole steps keep letters even, as long as that does not waste much of the screen. */
+    if (wide && fb_high / WIDE_HEIGHT * WIDE_HEIGHT * 4 >= fb_high * 3) fb_high = fb_high / WIDE_HEIGHT * WIDE_HEIGHT;
+    fb_wide = fb_high * 4 / 3;
+    fb_left = (fb_var.xres - fb_wide) / 2;
+    fb_top = (fb_var.yres - fb_high) / 2;
+    return 1;
+}
 
 static void vga_save(struct vga *v)
 {
@@ -98,10 +177,15 @@ void screen_close(void)
 {
     if (!active) return;
     active = 0;
-    vga_load(&text_mode);
-    open_font_plane();
-    for (int i = 0; i < FONT; i++) ((volatile unsigned char *)vram)[i] = font[i];
-    vga_load(&text_mode);
+    if (fb) {
+        munmap(fb, fb_size);
+        fb = NULL;
+    } else {
+        vga_load(&text_mode);
+        open_font_plane();
+        for (int i = 0; i < FONT; i++) ((volatile unsigned char *)vram)[i] = font[i];
+        vga_load(&text_mode);
+    }
     ioctl(tty, KDSETMODE, KD_TEXT); /* the kernel redraws its text here */
     ioctl(tty, KDSKBMODE, text_kbmode);
     tcsetattr(tty, TCSAFLUSH, &text_termios);
@@ -137,13 +221,15 @@ static void open_mode(const char *name, const struct vga *mode)
                                                 : "%s: run this on the PicOS screen, not a serial line\n", name);
         exit(1);
     }
-    if (iopl(3)) fail("VGA ports (are you root?)");
-    if ((mem = open("/dev/mem", O_RDWR | O_SYNC)) < 0) fail("/dev/mem");
-    if (!vram) vram = mmap(NULL, 0x10000, PROT_READ | PROT_WRITE, MAP_SHARED, mem, 0xA0000);
-    if (vram == MAP_FAILED) fail("VGA memory");
-    close(mem);
+    if (!fb_open(mode == &mode12)) {
+        if (iopl(3)) fail("VGA ports (are you root?)");
+        if ((mem = open("/dev/mem", O_RDWR | O_SYNC)) < 0) fail("/dev/mem");
+        if (!vram) vram = mmap(NULL, 0x10000, PROT_READ | PROT_WRITE, MAP_SHARED, mem, 0xA0000);
+        if (vram == MAP_FAILED) fail("VGA memory");
+        close(mem);
+        vga_save(&text_mode);
+    }
     tcgetattr(tty, &text_termios);
-    vga_save(&text_mode);
 
     active = 1;
     if (!before++) atexit(screen_close);
@@ -154,11 +240,17 @@ static void open_mode(const char *name, const struct vga *mode)
     raw.c_oflag = text_termios.c_oflag; /* messages still need normal line ends */
     tcsetattr(tty, TCSAFLUSH, &raw);
     ioctl(tty, KDSKBMODE, K_MEDIUMRAW);
+    if (fb) fb_font(); /* the kernel only tells while it shows text */
     ioctl(tty, KDSETMODE, KD_GRAPHICS); /* keeps the kernel off the VGA */
-    open_font_plane();
-    for (i = 0; i < FONT; i++) font[i] = ((volatile unsigned char *)vram)[i];
-    vga_load(mode);
-    for (i = 0; i < PIXELS / 4; i++) vram[i] = 0;
+    if (fb) {
+        memset(fb, 0, fb_size);
+        memset(fb_seen, 0, sizeof fb_seen);
+    } else {
+        open_font_plane();
+        for (i = 0; i < FONT; i++) font[i] = ((volatile unsigned char *)vram)[i];
+        vga_load(mode);
+        for (i = 0; i < PIXELS / 4; i++) vram[i] = 0;
+    }
     wheel = mode == &mode12;
     mouse = open("/dev/input/mice", (wheel ? O_RDWR : O_RDONLY) | O_NONBLOCK | O_CLOEXEC); /* missing is fine */
     if (wheel && mouse >= 0) {
@@ -189,6 +281,10 @@ void screen_draw_wide(const void *pixels, int top, int bottom)
     const unsigned *frame = pixels;
     unsigned *seen = (unsigned *)wide_shown;
     int n = 0;
+    if (fb) {
+        fb_draw(pixels, top, bottom, 0);
+        return;
+    }
     for (int at = top * WIDE_WIDTH / 8; at < bottom * WIDE_WIDTH / 8; at++)
         if (frame[at * 2] != seen[at * 2] || frame[at * 2 + 1] != seen[at * 2 + 1]) {
             seen[at * 2] = frame[at * 2];
@@ -226,6 +322,12 @@ const unsigned char *screen_font(void) { return font; }
 void screen_palette(const unsigned char *rgb)
 {
     int i;
+    if (fb) {
+        for (i = 0; i < 256; i++, rgb += 3)
+            fb_colours[i] = (unsigned)rgb[0] << fb_var.red.offset | rgb[1] << fb_var.green.offset | rgb[2] << fb_var.blue.offset;
+        fb_draw(fb_seen, 0, fb_h, 1); /* new colours also change what is on the screen */
+        return;
+    }
     outb(0, 0x3C8);
     for (i = 0; i < 768; i++) outb(rgb[i] >> 2, 0x3C9);
 }
@@ -234,6 +336,10 @@ void screen_draw(const void *pixels)
 {
     const unsigned *frame = pixels;
     int i;
+    if (fb) {
+        fb_draw(pixels, 0, SCREEN_HEIGHT, 0);
+        return;
+    }
     /* Emulated video memory is slow, so write only what changed. */
     for (i = 0; i < PIXELS / 4; i++)
         if (frame[i] != shown[i]) vram[i] = shown[i] = frame[i];

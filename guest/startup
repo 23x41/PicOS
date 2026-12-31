@@ -1,8 +1,13 @@
 #!/bin/sh
 # Runs once at boot, before the shells.
 
-# /mnt is the browser's storage in v86. Booted from a disc there is none.
-grep -q 9p /proc/filesystems && mount -t 9p -o trans=virtio,version=9p2000.L host9p /mnt 2>/dev/null
+# /mnt is the browser's storage in v86. Booted from a disc it can be a place on the USB stick,
+# and the menu then has two lines more, for the programs named here.
+if ! mount -t 9p -o trans=virtio,version=9p2000.L host9p /mnt 2>/dev/null; then
+    ln -s /usr/share/picos/stick /usr/bin/stick
+    ln -s /usr/share/picos/switch-off /usr/bin/switch-off
+    stick start
+fi
 
 # Linux itself starts afresh each time, so installed packs go in again.
 packs start

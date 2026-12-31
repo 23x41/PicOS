@@ -13,6 +13,8 @@ together with what is in the repository itself. All license texts are in `LICENS
 | Lua 5.4.8 | `picos-sources.tar`: `lua-5.4.8/`, with Buildroot's patches |
 | Build system | `picos-sources.tar`: Buildroot 2026.08.3. Settings and scripts: `guest/` |
 | SeaBIOS and its VGA BIOS 1.16.2 | `picos-sources.tar`: `seabios/`, with v86's configuration and build script |
+| The ISO's own Linux 6.18.65 | the same source and patches. Configuration: `guest/linux-pc.config`, script: `guest/build-pc.sh` |
+| GRUB 2.14 (starts the ISO by UEFI), GPL-3.0-or-later | Kali's package 2.14-2+kali1, complete: https://gitlab.com/kalilinux/packages/grub2/-/archive/kali/2.14-2+kali1/grub2-kali-2.14-2+kali1.tar.gz (commit ed9f115). Script: `guest/build-efi.sh` |
 | ISOLINUX 6.04 | `picos-sources.tar`: `syslinux/`, Debian's source package |
 | Doom, its music player and drivers | `guest/doom/`, `guest/screen/` |
 | Our own games and tools (`arcade`) | `guest/arcade/`, `guest/screen/`, GPL-2.0-or-later. Its small font is the Linux kernel's 6x8 font, and it reads and writes pictures with the stb libraries (public domain or MIT) |
@@ -41,7 +43,7 @@ Software's shareware episode: free to pass on unmodified, not to sell.
 
 ## Rebuilding
 
-`guest/build.sh`, then `make -C guest/doom`, `make -C guest/arcade`, `make -C guest/desktop` and `python3 build.py`.
+`guest/build.sh`, `guest/build-pc.sh` and `guest/build-efi.sh`, then `make -C guest/doom`, `make -C guest/arcade`, `make -C guest/desktop` and `python3 build.py`.
 For the Full edition also `guest/build-extras.sh`, `guest/build-games.sh` and
 `python3 build.py --full`. `guest/collect-sources.sh` makes `picos-sources.tar`.
 The compiler is Bootlin's `x86-i686--musl--stable-2025.08-1`, which Buildroot

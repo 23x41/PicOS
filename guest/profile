@@ -22,8 +22,12 @@ echo "Type 'menu' for the menu, 'desktop' for windows and a mouse,"
 echo "or 'doom' to play Doom (arrows, Ctrl, Space, Esc)."
 if grep -q ' /mnt 9p ' /proc/mounts; then
     echo "Files in /mnt, and saved games, are kept in this browser."
+elif grep -q ' /mnt vfat ' /proc/mounts; then
+    echo "Files in /mnt, and saved games, are kept on this USB stick."
+    echo "Type 'switch-off' before you pull it out."
 else
     echo "Running from a disc: files and saved games last until you switch off."
+    echo "On a USB stick, type 'stick' to keep them."
 fi
 echo
 

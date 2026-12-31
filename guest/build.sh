@@ -19,5 +19,4 @@ make -C br O="$work/out" BR2_EXTERNAL="$here" BR2_DEFCONFIG="$here/buildroot.con
 if [ -f out/build/linux-*/.config ]; then make -C out busybox-reconfigure linux-reconfigure; fi
 make -C out
 cp out/images/bzImage "$here/../vendor/bzimage.bin"
-cd "$here/../vendor"
-sha256sum libv86.js v86.wasm seabios.bin vgabios.bin bzimage.bin isolinux.bin ldlinux.c32 isohdpfx.bin > SHA256SUMS
+"$here/sums.sh"

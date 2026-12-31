@@ -1,0 +1,104 @@
+#!/bin/sh
+# Keeps the files in /mnt on the USB stick that PicOS started from. "stick" asks first;
+# "stick start" runs at boot and only mounts what "stick" made before.
+#
+# They get the stick's third partition, always 256 MB from its start: far enough for any
+# edition of PicOS, so writing a newer one to the stick leaves the files where they are.
+first=524288 label=PICOSFILES
+
+number() { od -An -tu4 -j "$2" -N 4 "$1" | tr -d ' '; } # FILE OFFSET: a 32-bit number
+byte() { od -An -tu1 -j "$2" -N 1 "$1" | tr -d ' '; }
+text() { dd if="$1" bs=1 skip="$2" count="$3" 2>/dev/null | tr -d '\0'; }
+le32() { printf '\\%03o\\%03o\\%03o\\%03o' $(($1 & 255)) $(($1 >> 8 & 255)) $(($1 >> 16 & 255)) $(($1 >> 24 & 255)); }
+
+# The disks that have a PicOS disc on them, by the name in its ISO label
+sticks() {
+    for d in /sys/block/sd*; do
+        [ -e "$d" ] && [ "$(text /dev/${d##*/} 32808 6)" = "PICOS " ] && echo ${d##*/}
+    done
+}
+ours() { [ "$(byte /dev/$1 482)" = 12 ] && [ "$(number /dev/$1 486)" = $first ]; }
+mount_files() { mount -t vfat -o flush,noatime,umask=022 /dev/${1}3 "$2"; }
+# STICK SECTORS: names our partition in the table, or with 0 sectors takes it out again
+table() {
+    if [ "$2" = 0 ]; then entry=$(printf '\\0%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16)
+    else entry="\\0\\376\\377\\377\\014\\376\\377\\377$(le32 $first)$(le32 $2)"; fi
+    printf "$entry" | dd of=/dev/$1 bs=1 seek=478 conv=notrunc 2>/dev/null || return 1
+    sync
+    partprobe /dev/$1 2>/dev/null
+    n=0
+    while [ "$2" != 0 ] && [ ! -b /dev/${1}3 ] && [ $n -lt 30 ]; do usleep 100000; n=$((n + 1)); done
+    [ "$2" = 0 ] || [ -b /dev/${1}3 ]
+}
+fail() { echo "$*"; exit 1; }
+
+if [ "$1" = start ]; then
+    # Linux finds sticks in the background: give it 3 seconds, or 8 once it has seen one.
+    n=0
+    while [ -z "$(sticks)" ] && { [ $n -lt 15 ] || { [ $n -lt 40 ] && grep -q 08 /sys/bus/usb/devices/*/bInterfaceClass 2>/dev/null; }; }; do
+        usleep 200000
+        n=$((n + 1))
+    done
+    for d in $(sticks); do ours $d && mount_files $d /mnt && exit 0; done
+    exit 1
+fi
+
+if grep -q ' /mnt vfat ' /proc/mounts; then
+    echo "Files in /mnt are being kept on this stick:"
+    df -h /mnt
+    exit 0
+fi
+grep -q ' /mnt ' /proc/mounts && fail "Files in /mnt are already kept."
+set -- $(sticks)
+[ $# -gt 0 ] || fail "There is no USB stick with PicOS on it. From a CD, files cannot be kept."
+[ $# = 1 ] || fail "There is more than one stick with PicOS on it. Take out the others and try again."
+d=$1
+[ "$(cat /sys/block/$d/ro)" = 0 ] || fail "This stick does not allow writing."
+total=$(cat /sys/block/$d/size)
+name=$(cat /sys/block/$d/device/vendor /sys/block/$d/device/model 2>/dev/null | tr -s ' \n' ' ')
+[ $total -ge $((first + 131072)) ] || fail "This stick is too small: it needs 320 MB or more."
+if ! ours $d && [ "$(byte /dev/$d 482)$(byte /dev/$d 498)" != 00 ]; then
+    fail "This stick already has other partitions, so PicOS leaves it alone."
+fi
+
+echo "This stick: $name, $((total / 2048)) MB"
+at=$((first * 512))
+size=$(dd if=/dev/$d bs=512 skip=$first count=1 2>/dev/null | od -An -tu4 -j 32 -N 4 | tr -d ' ')
+if [ "$(dd if=/dev/$d bs=512 skip=$first count=1 2>/dev/null | dd bs=1 skip=71 count=10 2>/dev/null)" = $label ] \
+    && [ "$size" -gt 0 ] && [ $size -le $((total - first)) ]; then
+    old=1
+    echo "It has files on it that PicOS kept before. They can be used again; nothing is erased."
+    printf "Use them? Type yes: "
+else
+    old=
+    size=$((total - first))
+    [ $size -le 4000000000 ] || size=4000000000
+    echo "PicOS will make a place for your files in its empty space, $((size / 2048)) MB."
+    echo "PicOS itself stays as it is. But if the stick held other files before PicOS was"
+    echo "written to it, whatever could still be rescued of those will be gone."
+    printf "Go ahead? Type yes: "
+fi
+read answer
+[ "$answer" = yes ] || fail "Nothing was changed."
+
+table $d $size || { table $d 0; fail "The stick could not be changed."; }
+if [ -z "$old" ]; then
+    echo "Making the place..."
+    mkfs.vfat -n $label /dev/${d}3 >/dev/null || { table $d 0; fail "The place could not be made."; }
+fi
+mkdir -p /tmp/stick
+mount_files $d /tmp/stick || fail "The place for files does not open."
+# What was made since the start moves along, but never over something older on the stick.
+kept=1
+cd /mnt && for f in $(find . -type f | tr ' ' '\001'); do
+    f=$(echo "$f" | tr '\001' ' ')
+    [ -e "/tmp/stick/$f" ] && continue
+    mkdir -p "/tmp/stick/${f%/*}" && cp "$f" "/tmp/stick/$f" || kept=
+done
+cd /
+sync
+umount /tmp/stick
+mount_files $d /mnt || fail "The place for files does not open."
+[ -n "$kept" ] || echo "Not all of the files from before fitted."
+echo "Done. From now on, files in /mnt and saved games are kept on this stick."
+echo "Choose Switch off in the menu before you pull it out."

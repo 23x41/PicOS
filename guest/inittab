@@ -9,4 +9,5 @@ tty1::respawn:-/bin/sh
 tty2::askfirst:-/bin/sh
 tty3::askfirst:-/bin/sh
 ::respawn:/usr/sbin/serial-shell
-::ctrlaltdel:/sbin/reboot -f
+::ctrlaltdel:/sbin/reboot
+::shutdown:/bin/umount /mnt

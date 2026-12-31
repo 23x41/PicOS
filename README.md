@@ -10,10 +10,13 @@ and on the [releases page](https://github.com/23x41/PicOS/releases):
 | `picos.gif` | an animated picture | the same | the same |
 | `picos.iso` | a disc that boots Linux by itself | the same | the same |
 
-Browsers: Chromium and Firefox. The ISO starts in a virtual machine (give it 128 MB
-of memory or more), or from a CD or USB stick on a PC with a legacy (BIOS) boot
-mode. It does not support UEFI-only PCs, and has no USB keyboard driver of its own.
-There, nothing is saved after switching off. Sites that re-encode images strip
+Browsers: Chromium and Firefox. The ISO starts in a virtual machine (give it 256 MB
+of memory or more), or from a CD or USB stick on a PC, by UEFI (64-bit, with Secure Boot
+off) or legacy BIOS. It has drivers for USB keyboards and mice and for common sound cards.
+Files there last until you switch off, unless you choose Programs, "Keep files on this
+stick" (or type `stick`). It asks first, then keeps `/mnt` in the stick's empty space, from
+256 MB on, where other computers can read it too, and where it survives writing a newer
+PicOS to the stick. Choose "Switch off" before pulling the stick out. Sites that re-encode images strip
 Linux out of the PNG and GIF, so pass on the original file.
 
 See [PLAN.md](PLAN.md) for the design and [vendor/README.md](vendor/README.md) for
@@ -71,7 +74,8 @@ Each test runs both browsers at once; name one to run just that one.
     python3 test/test_6_save.py [chromium|firefox]
     python3 test/test_7_sound.py [chromium|firefox]
     python3 test/test_8_formats.py [chromium|firefox]
-    python3 test/test_9_disc.py          # needs qemu-system-i386
+    python3 test/test_9_disc.py          # needs qemu-system-x86 and ovmf
+    python3 test/test_j_stick.py         # the same, and mtools and dosfstools
     python3 test/test_c_full.py [chromium|firefox] [programs|games|music]   # the Full edition
 
 These load `dist/picos.html`, a copy of `dist/picos.png`:
@@ -122,6 +126,8 @@ Linux 6.18.65 with BusyBox and Lua, built by `guest/build.sh` from Buildroot
 - `guest/buildroot.config`: what goes in the system
 - `guest/linux.fragment`: kernel options over the kernel's smallest default;
   `guest/make_linux_config.sh` turns it into `guest/linux.config`
+- `guest/linux-pc.fragment`: what the ISO's own kernel has on top, for real computers.
+  `guest/build-pc.sh` builds that kernel, and `guest/build-efi.sh` what starts it by UEFI
 - `guest/inittab`, `guest/profile`: startup and banner. These, like Doom, are
   added by `build.py`, so changing them does not need a kernel rebuild.
 

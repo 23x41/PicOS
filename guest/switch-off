@@ -1,0 +1,5 @@
+#!/bin/sh
+# Puts everything on the stick, then switches the computer off.
+echo "Switching off..."
+sync
+poweroff

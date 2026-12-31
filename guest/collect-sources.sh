@@ -24,6 +24,9 @@ for part in 1-3.2.dsc 1.orig.tar.xz 1-3.2.debian.tar.xz; do
     name="syslinux_6.04~git20190206.bf6db5b4+dfsg$part"
     fetch "$name" "$syslinux/$name"
 done
+mkdir -p "$work/src/grub"
+cd "$work/src/grub"
+fetch grub2-kali-2.14-2+kali1.tar.gz "https://gitlab.com/kalilinux/packages/grub2/-/archive/kali/2.14-2+kali1/grub2-kali-2.14-2+kali1.tar.gz"
 # LibreQuake's data is free to pass on, but its game code (progs.dat) is GPL.
 librequake=d1515ca9bc01e590f2d54dc496f55c9a4ed72369
 if [ ! -s "$work/src/librequake-code.tar.gz" ]; then
@@ -36,7 +39,7 @@ fi
 
 top=$work/picos-sources
 rm -rf "$top"
-mkdir -p "$top/seabios" "$top/syslinux"
+mkdir -p "$top/seabios" "$top/syslinux" "$top/grub"
 cd "$work/out/legal-info/sources"
 cp -r busybox-* linux-* lua-* "$top"
 cp "$work"/buildroot-*.tar.xz "$here/../SOURCES.md" "$top"
@@ -50,4 +53,5 @@ cp tyrquake.tar.gz frotz.tar.gz nethack.tgz tcc.tar.bz2 libxmp.tar.gz peanut.h "
 cd "$work/src"
 cp seabios/seabios-rel-1.16.2.tar.gz seabios/seabios.config seabios/fetch-and-build-seabios.sh "$top/seabios"
 cp syslinux/syslinux_* "$top/syslinux"
+cp grub/grub2-kali-* "$top/grub"
 tar --owner=0 --group=0 --numeric-owner -C "$work" -cf "$work/picos-sources.tar" picos-sources
