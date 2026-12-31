@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>PicOS</title>
+<meta name="description" content="A picture that boots Linux and plays Doom. Try it in your browser, or download the picture.">
+<meta property="og:title" content="PicOS">
+<meta property="og:description" content="A picture that boots Linux and plays Doom.">
+<meta property="og:image" content="https://23x41.github.io/PicOS/art.png">
+<link rel="icon" href="art.png">
+<style>
+* { box-sizing: border-box; min-width: 0; }
+html { color-scheme: dark; background: #261d45; }
+body { margin: 0; color: #f3f5ff; font: 17px/1.55 ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; }
+a { color: #ffe9b8; }
+a:focus-visible { outline: 3px solid #ffa931; outline-offset: 3px; }
+h1, h2 { line-height: 1.1; margin: 0 0 16px; }
+h1 { font-size: clamp(40px, 7vw, 64px); }
+h2 { font-size: 28px; }
+p { max-width: 65ch; margin: 0 0 16px; }
+header, section, footer { padding: clamp(32px, 5vw, 64px) max(5vw, 16px); }
+section > *, footer > * { max-width: 1100px; margin-left: auto; margin-right: auto; }
+header { background: #0b0d1a; }
+header p { font-size: 20px; margin-bottom: 24px; }
+.play { display: inline-block; padding: 14px 28px; background: #ffa931; color: #0b0d1a; font-weight: bold; font-size: 20px; text-decoration: none; }
+.play:hover { background: #ffe9b8; }
+.scene { display: block; width: 100%; height: auto; }
+@media (max-width: 859px) { .scene { margin-top: 32px; } }
+@media (min-width: 860px) {
+  header { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; padding-right: 0; padding-top: 0; padding-bottom: 0; }
+  header > div { margin: 0; }
+}
+.ice { background: #bccdec; color: #0b0d1a; }
+.ice a { color: #35206b; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; aspect-ratio: 4 / 3; background: #000; image-rendering: pixelated; }
+figure img[src="menu.png"] { object-fit: contain; image-rendering: auto; }
+figcaption { padding-top: 8px; }
+dt { font-weight: bold; margin-top: 16px; }
+dd { margin: 0; }
+footer { background: #0b0d1a; font-size: 15px; }
+</style>
+<header>
+  <div>
+    <h1>PicOS</h1>
+    <p>A picture that boots Linux, and plays Doom.</p>
+    <a class="play" id="play" href="play.html">Start PicOS</a>
+    <p style="font-size:15px;margin:16px 0 0">About 6 MB. Works in Chromium, Chrome, Edge and Firefox; best with a keyboard.</p>
+  </div>
+  <img class="scene" src="art.png" width="1200" height="750" alt="A pixel-art penguin on the ice, under a full moon">
+</header><section class="ice">
+  <h2>One file, three ways to open it</h2>
+  <p>The penguin picture holds the whole computer. Download it, and its name decides what it is:</p>
+  <dl>
+    <dt>picos.png</dt><dd>is a picture.</dd>
+    <dt>picos.html</dt><dd>boots Linux in your browser, even offline.</dd>
+    <dt>picos.zip</dt><dd>unpacks into its parts.</dd>
+  </dl>
+  <p style="margin-top:24px">Download <a href="picos.png" download>picos.png</a>, the animated <a href="picos.gif" download>picos.gif</a>,
+    or <a href="picos.iso" download>picos.iso</a>, a disc that also starts a virtual machine or an older (BIOS) PC.
+    Sites that re-encode images strip Linux out, so pass on the original file.</p>
+</section>
+<section>
+  <h2>What is inside</h2>
+  <div class="shots">
+    <figure><img src="desktop.png" alt="The PicOS desktop with open windows" loading="lazy"><figcaption>A desktop with windows, files and a Start menu</figcaption></figure>
+    <figure><img src="doom.png" alt="The first level of Doom" loading="lazy"><figcaption>Doom, alone or with others in more tabs</figcaption></figure>
+    <figure><img src="menu.png" alt="The PicOS menu" loading="lazy"><figcaption>Games, a music tracker, paint, and a real Linux shell</figcaption></figure>
+  </div>
+  <p style="margin-top:32px">The Full edition (about 46 MB) adds Quake, Freedoom, NetHack, Zork, a music player, git, a C compiler and more.
+    It is on the <a href="https://github.com/23x41/PicOS/releases">releases page</a>.</p>
+</section>
+<section class="ice">
+  <h2>Your files stay with you</h2>
+  <p>PicOS runs entirely on your computer. What you save in <code>/mnt</code> is kept in this browser, for this website:
+    clearing the site's data removes it. The Files button saves copies, and can encrypt everything with a password.
+    PicOS makes no connections of its own until you switch the network on in Settings.</p>
+</section>
+<footer>
+  <p><a href="https://github.com/23x41/PicOS">Code and instructions</a> ·
+    <a href="https://github.com/23x41/PicOS/blob/main/SOURCES.md">Source of every program, and licences</a></p>
+  <p>Linux and most programs here are free software under the GPL. Doom's first episode is id Software's shareware: free to pass on, not to sell.</p>
+</footer>
+</html>

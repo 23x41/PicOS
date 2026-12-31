@@ -11,10 +11,11 @@ start)
         ifconfig eth0 up
         n=$((0x$(cut -d: -f6 /sys/class/net/eth0/address) % 253 + 1))
         while ! arping -D -q -c 2 -w 2 -I eth0 10.5.0.$n; do n=$((n % 253 + 1)); done
-        ifconfig eth0 10.5.0.$n netmask 255.255.255.0 up
         i=1
         while [ $i -lt 255 ]; do echo "10.5.0.$i pic$i"; i=$((i + 1)); done >> /etc/hosts
         hostname pic$n
+        # Last, as having an address means being ready.
+        ifconfig eth0 10.5.0.$n netmask 255.255.255.0 up
         ;;
     web|relay)
         udhcpc -i eth0 -n -q -t 5 -T 2 >/dev/null 2>&1

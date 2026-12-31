@@ -41,9 +41,9 @@ class Desk:
 
     def click(self, x, y, times=1):
         self.move(x, y)
-        for _ in range(times):
-            self.button(True)
-            self.button(False)
+        # All at once: with a pause of 0.45 seconds between them, two clicks are no double click
+        page(self.d, "for (let i = 0; i < %d; i++) for (const down of [true, false]) "
+                     "emulator.bus.send('mouse-click', [down, false, false])" % times)
         time.sleep(0.4)
 
     def drag(self, x, y, dx, dy):
@@ -100,7 +100,9 @@ def terminal(d, desk):
     desk.keys("vi /tmp/vi.txt", Keys.ENTER)
     desk.keys("ione", Keys.ENTER, "two", Keys.ESCAPE)
     desk.shot("vi")
-    desk.keys("0", Keys.ARROW_UP, "xZZ")
+    desk.keys("0")
+    time.sleep(SLOW)  # with the next key already waiting, BusyBox's vi goes up to the column it was in before
+    desk.keys(Keys.ARROW_UP, "xZZ")
     desk.linux("cat /tmp/vi.txt | tr '\\n' ' '", "ne two")
     # Move the window by its title, then close it with the button that moved along
     desk.drag(200, 25, 60, 40)
@@ -196,6 +198,7 @@ def rest(d, desk):
 
     # Settings are kept
     desk.click(42, 28 + 6 * 62, times=2)
+    time.sleep(SLOW)  # the window must be open before the keys come
     desk.keys(Keys.ARROW_DOWN, Keys.ARROW_RIGHT)
     desk.linux("cat /mnt/.desktop", "background 1")
     desk.shot("settings")

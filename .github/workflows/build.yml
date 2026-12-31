@@ -1,0 +1,117 @@
+# Packs PicOS from the kernel and programs committed here, tests it in Chrome, Firefox and
+# QEMU, and puts what passed on https://23x41.github.io/PicOS/ (from the main branch only).
+name: Build, test, publish
+on:
+  push:
+    branches: [main, picos-2]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+env:
+  PICOS_SLOW: 3
+  PIP_DISABLE_PIP_VERSION_CHECK: 1
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: sudo apt-get update && sudo apt-get install -y xorriso unzip
+      - run: pip install -r test/requirements.txt
+      - run: python3 build.py
+      - run: python3 test/test_2_pack.py
+      - run: python3 site/make.py
+      - run: cp dist/picos.png dist/picos.html
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  browser:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+        tests:
+          - 1_plain 3_load 4_boot 8_formats i_site
+          - 5_doom 6_save 7_sound
+          - a_page b_network g_lock
+          - d_doom_net e_arcade f_tools
+          - h_desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install -r test/requirements.txt
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Test
+        run: |
+          mkdir -p shots; export SHOTS=$PWD/shots; failed=
+          for t in ${{ matrix.tests }}; do
+            echo "::group::$t"
+            python3 test/test_$t.py ${{ matrix.browser }} || failed="$failed $t"
+            echo "::endgroup::"
+          done
+          test -z "$failed" || { echo "::error::Failed:$failed"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: shots-${{ strategy.job-index }}
+          path: shots
+          if-no-files-found: ignore
+          retention-days: 7
+
+  disc:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86
+      - run: pip install -r test/requirements.txt
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: python3 test/test_9_disc.py
+
+  site:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [build, browser, disc]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/site
+      - id: publish
+        uses: actions/deploy-pages@v5

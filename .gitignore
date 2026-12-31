@@ -7,3 +7,4 @@ __pycache__/
 /guest/quake/build/
 /guest/arcade/build/
 /guest/desktop/build/
+/dist/site/

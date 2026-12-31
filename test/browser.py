@@ -1,5 +1,5 @@
 """Shared helpers: headless browsers, a local web server, and a boot check."""
-import contextlib, functools, http.server, os, re, sys, threading, time
+import contextlib, functools, http.server, os, re, shutil, sys, threading, time
 from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.common.action_chains import ActionChains
@@ -13,23 +13,32 @@ SCREEN = "return window.emulator?.screen_adapter?.get_text_screen().join('\\n') 
 STATUS = "return document.getElementById('status')?.textContent ?? ''"
 
 
+def program(folder, *names):
+    """Where a browser or driver is. GitHub's computers name the drivers' folders in variables."""
+    found = next(filter(None, map(shutil.which, names)), None)
+    if folder in os.environ:
+        found = os.path.join(os.environ[folder], names[0])
+    assert found, f"{names[0]} is not installed"
+    return found
+
+
 @contextlib.contextmanager
 def browser(name, profile=None):
     if name == "chromium":
         o = webdriver.ChromeOptions()
-        o.binary_location = "/usr/bin/chromium"
+        o.binary_location = program("", "google-chrome", "chromium")
         o.add_argument("--headless=new")
         if profile:
             o.add_argument(f"--user-data-dir={profile}")
-        d = webdriver.Chrome(options=o, service=ChromeService("/usr/bin/chromedriver"))
+        d = webdriver.Chrome(options=o, service=ChromeService(program("CHROMEWEBDRIVER", "chromedriver")))
     else:
         o = webdriver.FirefoxOptions()
         o.add_argument("-headless")
         if profile:
             o.add_argument("-profile")
             o.add_argument(str(profile))
-        o.binary_location = "/usr/bin/firefox"
-        d = webdriver.Firefox(options=o, service=FirefoxService("/usr/bin/geckodriver"))
+        o.binary_location = program("", "firefox")
+        d = webdriver.Firefox(options=o, service=FirefoxService(program("GECKOWEBDRIVER", "geckodriver")))
     try:
         d.set_page_load_timeout(45 * SLOW)
         yield d

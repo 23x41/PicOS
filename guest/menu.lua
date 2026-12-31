@@ -38,7 +38,8 @@ local function key()
     return ({ A = "up", B = "down", C = "\r", D = "q" })[io.read(1)]
 end
 
-local function raw(on) os.execute(on and "stty raw -echo" or "stty sane") end
+-- "opost" keeps each new line starting at the left edge, which "raw" would turn off.
+local function raw(on) os.execute(on and "stty raw opost -echo" or "stty sane") end
 
 local function run(item)
     raw(false)

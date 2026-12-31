@@ -80,7 +80,9 @@ def check(name):
     with server(ROOT / "dist") as url, browser(name) as d:
         d.get(url + "/picos.html")
         # The menu moves with the arrows, opens a page and comes back
-        wait_screen(d, "PicOS menu")
+        lines = wait_screen(d, "q opens the shell").split("\n")
+        for item in ("Games", "Make", "Programs", "Shell"):
+            assert any(line.startswith("    " + item) for line in lines), "the menu is not lined up:\n" + "\n".join(lines)
         press(d, Keys.ARROW_DOWN, Keys.ARROW_DOWN, Keys.ENTER)
         wait_screen(d, "Lua")
         press(d, "q")
@@ -118,6 +120,10 @@ def check(name):
         click(d, "#b-settings")
         choose(d, "touch", "on")
         close_panel(d)
+        page(d, "picosNotice('A notice must not cover the buttons')")
+        assert d.execute_script("""return [...document.querySelectorAll('#touch button')].every(b => {
+            const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; })"""), \
+            "something covers the touch buttons"
         type_line(d, "menu", "PicOS menu")
         touch(d, "\u2193")
         touch(d, "\u2193")

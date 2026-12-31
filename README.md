@@ -1,6 +1,7 @@
 # PicOS
 
-A picture that boots Linux, and plays Doom. It comes in three forms, all in `dist/`
+A picture that boots Linux, and plays Doom. **[Start it in your browser](https://23x41.github.io/PicOS/)**,
+or download it. It comes in three forms, all in `dist/`
 and on the [releases page](https://github.com/23x41/PicOS/releases):
 
 | File | Opens as | Named `.html` | Named `.zip` |
@@ -83,7 +84,11 @@ These load `dist/picos.html`, a copy of `dist/picos.png`:
     python3 test/test_g_lock.py [chromium|firefox]
     python3 test/test_h_desktop.py [chromium|firefox] [terminal|write|files|rest]
 
-On a busy computer, `PICOS_SLOW=3` makes them wait three times as long.
+This one needs `python3 site/make.py` first:
+
+    python3 test/test_i_site.py [chromium|firefox]       # the website
+
+`pip install -r test/requirements.txt` gets the Python parts. On a busy computer, `PICOS_SLOW=3` makes them wait three times as long.
 
 ## Doom
 
@@ -130,6 +135,13 @@ If you pass PicOS on, pass on its source as well: see [SOURCES.md](SOURCES.md).
 
 The built files are committed in `dist/`, except the Full edition's. `art.py` draws the penguin: `art.png` for
 the PNG (any other PNG can replace it) and the frames for the GIF.
+
+## Website and automatic tests
+
+`.github/workflows/build.yml` runs on GitHub for each push: it packs the regular edition, runs its tests
+in Chrome, Firefox and QEMU, and, on `main`, puts it on the website if all of them passed. It uses the kernel and
+programs committed here, and does not compile those or test the Full edition. The page itself is
+in `site/`, and `site/make.py` puts the website together in `dist/site/`.
 
 ## License
 
