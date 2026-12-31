@@ -23,3 +23,13 @@
  
      /* get new key events */
      Sys_SendKeyEvents();
+--- a/common/snd_oss.c
++++ b/common/snd_oss.c
+@@ -273,6 +273,7 @@
+ SNDDMA_Shutdown(void)
+ {
+     if (snd_inited) {
++	ioctl(audio_fd, SNDCTL_DSP_RESET, 0); /* or closing plays the whole buffer first */
+ 	close(audio_fd);
+ 	snd_inited = 0;
+     }

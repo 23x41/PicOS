@@ -1,7 +1,7 @@
 """picos.iso boots by itself in QEMU, as a CD and as a USB stick, on BIOS and UEFI PCs, and
 Doom runs there with sound. The UEFI PC has no VGA, PS/2 keyboard or Sound Blaster: only a
 framebuffer, USB and Intel's HD Audio. Needs qemu-system-x86 and ovmf."""
-import array, os, shutil, socket, subprocess, sys, tempfile, time
+import array, os, shutil, socket, subprocess, sys, tempfile, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageChops
@@ -21,7 +21,7 @@ class Machine:
                     "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd",
                     "-drive", f"if=pflash,format=raw,file={tmp}/vars",
                     "-device", "qemu-xhci,id=usb", "-device", "usb-kbd,bus=usb.0", "-device", "usb-mouse,bus=usb.0"]
-        args = [*kind, "-display", "none", "-m", "256", *drive, "-no-reboot",
+        args = [*kind, "-display", "none", "-m", "512" if "full" in ISO.name else "256", *drive, "-no-reboot",
                 "-audiodev", f"wav,id=a,path={tmp}/sound.wav,out.frequency=22050",
                 "-monitor", f"unix:{tmp}/monitor,server,nowait", "-serial", f"unix:{tmp}/serial,server,nowait" if serial else "none"]
         self.process = subprocess.Popen(args)
@@ -56,7 +56,7 @@ class Machine:
 
     def type(self, text):
         for c in text:
-            self.ask("sendkey " + {" ": "spc", "\n": "ret", "-": "minus"}.get(c, c))
+            self.ask("sendkey " + {" ": "spc", "\n": "ret", "-": "minus", "/": "slash", ".": "dot"}.get(c, c))
 
     def screen(self, name):
         path = self.tmp / f"{name}.ppm"
@@ -167,6 +167,20 @@ def uefi(drive):
             time.sleep(1)
             top = (0, 0, before.width, 16)
             assert same(before.crop(top), m.screen(f"uefi-{drive}-after").crop(top)), "the text screen came back damaged"
+            if "full" in ISO.name:  # its games draw through the same screen code, but are built apart
+                for game, leave in (("quake", ["f10", "y"]), ("gameboy /usr/share/gameboy/libbet.gb", ["esc"])):
+                    m.type(game + "\n")
+                    time.sleep(12)
+                    colours = [c for _, c in m.screen(f"uefi-{drive}-{game.split()[0]}").getcolors(1 << 20)]
+                    # Game Boy games have few colours: look for the player's own white
+                    assert (224, 240, 208) in colours if "gameboy" in game else len(colours) > 30, f"no picture from {game}"
+                    for k in leave:
+                        m.ask("sendkey " + k)
+                        time.sleep(0.5)
+                    time.sleep(2)
+                    m.type("clear\n")
+                    time.sleep(1)
+                    assert same(before.crop(top), m.screen(f"uefi-{drive}-after-{game.split()[0]}").crop(top)), f"{game} did not leave"
             m.type("desktop\n")
             time.sleep(4)
             still = m.screen(f"uefi-{drive}-desktop")
@@ -177,7 +191,8 @@ def uefi(drive):
             m.close()
         peak = loudest(tmp)
         assert peak > 500, f"no sound, peak {peak}"
-        return f"PASS UEFI, from a {drive}: shell after {took:.1f}s, Doom with sound (peak {peak}), desktop, USB keyboard and mouse"
+        games = "Doom, Quake and Game Boy" if "full" in ISO.name else "Doom"
+        return f"PASS UEFI, from a {drive}: shell after {took:.1f}s, {games} with sound (peak {peak}), desktop, USB keyboard and mouse"
 
 
 def no_serial():
@@ -185,13 +200,16 @@ def no_serial():
     with tempfile.TemporaryDirectory() as tmp:
         m = Machine(tmp, ["-cdrom", str(ISO), "-boot", "d"], serial=False)
         try:
-            time.sleep(20)
+            end = time.time() + 50 * SLOW
+            while (0, 168, 168) not in [c for _, c in m.screen("noserial").getcolors(1 << 20)]:  # the menu's bar
+                assert time.time() < end, "the menu never came"
+                time.sleep(1)
+            time.sleep(1)
             first = m.screen("noserial")
             time.sleep(4)
             m.ask("sendkey shift")
             second = m.screen("noserial2")
             assert same(first, second), "the screen keeps changing"
-            assert len(first.getcolors(1 << 20)) > 1, "blank screen"
         finally:
             m.close()
         return "PASS no serial port: screen stays quiet"
@@ -199,5 +217,10 @@ def no_serial():
 
 if __name__ == "__main__":
     with ThreadPoolExecutor() as pool:
-        for line in pool.map(lambda f: f(), (cd, usb, no_serial, lambda: uefi("CD"), lambda: uefi("stick"))):
-            print(line)
+        runs = [pool.submit(cd), pool.submit(usb), pool.submit(no_serial), pool.submit(uefi, "CD"), pool.submit(uefi, "stick")]
+    for run in runs:  # all of them, so that one failure does not hide another
+        if run.exception():
+            traceback.print_exception(run.exception())
+        else:
+            print(run.result())
+    sys.exit(any(run.exception() for run in runs))

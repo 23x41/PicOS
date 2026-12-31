@@ -11,8 +11,8 @@ and on the [releases page](https://github.com/23x41/PicOS/releases):
 | `picos.iso` | a disc that boots Linux by itself | the same | the same |
 
 Browsers: Chromium and Firefox. The ISO starts in a virtual machine (give it 256 MB
-of memory or more), or from a CD or USB stick on a PC, by UEFI (64-bit, with Secure Boot
-off) or legacy BIOS. It has drivers for USB keyboards and mice and for common sound cards.
+of memory or more, and the Full edition 512), or from a CD or USB stick on a PC, by UEFI
+(64-bit, with Secure Boot off) or legacy BIOS. It has drivers for USB keyboards and mice and for common sound cards.
 Files there last until you switch off, unless you choose Programs, "Keep files on this
 stick" (or type `stick`). It asks first, then keeps `/mnt` in the stick's empty space, from
 256 MB on, where other computers can read it too, and where it survives writing a newer
@@ -23,7 +23,7 @@ See [PLAN.md](PLAN.md) for the design and [vendor/README.md](vendor/README.md) f
 third-party sources and licenses.
 
 There are two editions. **PicOS** (about 6 MB) is the one in `dist/`. **PicOS Full**
-(about 46 MB, `picos-full.png`, `.gif` and `.iso`) is only on the releases page.
+(about 46 MB, the ISO 52, `picos-full.png`, `.gif` and `.iso`) is only on the releases page.
 
 ## What is in it
 
