@@ -38,11 +38,11 @@ const picosCartridge = {
     },
 
     // One file for a ZIP, as picosPicture.zip takes them
-    async entry(name, data) {
-        const packed = new Uint8Array(await picosSnapshot.pipe(data, new CompressionStream("deflate-raw")).arrayBuffer());
+    async entry(name, data, stored = false) {
+        const packed = stored ? data : new Uint8Array(await picosSnapshot.pipe(data, new CompressionStream("deflate-raw")).arrayBuffer());
         const path = new TextEncoder().encode(name), local = new Uint8Array(30), line = new Uint8Array(46);
         const common = (view, at) => { // from the version needed up to the name's length; the date is 2026-01-01
-            [20, 0, 8, 0, 46 << 9 | 1 << 5 | 1].forEach((value, i) => view.setUint16(at + i * 2, value, true));
+            [20, 0, stored ? 0 : 8, 0, 46 << 9 | 1 << 5 | 1].forEach((value, i) => view.setUint16(at + i * 2, value, true));
             [picosPicture.crc(data), packed.length, data.length].forEach((value, i) => view.setUint32(at + 10 + i * 4, value, true));
             view.setUint16(at + 22, path.length, true);
         };

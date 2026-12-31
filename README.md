@@ -78,6 +78,17 @@ every colour. Nobody sees that by eye, but do not count on it against an expert,
 the original picture too. The password is what protects the note: tell it some other way, and
 choose a long one. Send the picture as a file, as apps that shrink or convert it destroy the note.
 
+## Send a frozen machine
+
+"Send" makes a picture of your screen with the whole running computer in it: programs, memory and
+`/mnt`. Whoever drops it on PicOS goes on exactly where you were. Everything goes along, also what
+was typed or opened since the start, perhaps passwords, and the picture is not encrypted. So only
+send it to someone who may see all that, and send it as a file.
+
+A machine from someone else runs apart from your own PicOS: it has no network and cannot see your
+files. "Leave" goes back. Nothing of the visitor is kept unless you save it, from Files or with
+"Send". The other PicOS must have the same version of the emulator (v86); the edition may differ.
+
 ## Doom with others
 
 Set Network to "Between PicOS tabs in this browser" in the settings of each tab. Then
@@ -119,6 +130,7 @@ These load `dist/picos.html`, a copy of `dist/picos.png`:
     python3 test/test_k_picture.py [chromium|firefox]    # your picture as the cover; needs unzip
     python3 test/test_l_cartridge.py [chromium|firefox]  # with "full" too: the Full edition's kinds of game
     python3 test/test_m_secret.py [chromium|firefox]     # notes hidden in a picture
+    python3 test/test_n_machine.py [chromium|firefox]    # frozen there, continued in the other browser
 
 This one needs `python3 site/make.py` first:
 

@@ -60,7 +60,9 @@ const picosUI = {
             button("b-files", "Files", "Move files in and out of /mnt", () => this.files()),
             button("b-settings", "Settings", "Sound, screen, memory, network", () => this.settings()),
             ...(picosPicture.source ? [button("b-picture", "Picture", "Make a PicOS with your own picture as its cover", () => picosPicture.panel())] : []),
-            button("b-freeze", "Freeze", "Keep the whole machine as it is now, to resume later", () => this.freeze()),
+            ...(picosStore.visiting ? [button("b-home", "Leave", "Back to your own PicOS. Nothing of this machine is kept", () => this.restart())]
+                : [button("b-freeze", "Freeze", "Keep the whole machine as it is now, to resume later", () => this.freeze())]),
+            ...(picosPicture.source ? [button("b-send", "Send", "Make a picture with this whole machine in it, for someone else to go on with", () => picosMachine.panel())] : []),
             button("b-mouse", "Mouse", "Give the mouse to PicOS. Esc gives it back", () => emulator.lock_mouse()),
             button("b-full", "Full screen", "Fill the screen", () => this.fullScreen()));
         document.body.append(this.bar, this.touchButtons());
@@ -165,7 +167,8 @@ const picosUI = {
     async files() {
         const list = picosElement("ul");
         const dialog = this.panel("Files in /mnt",
-            picosElement("p", { className: "small", textContent: "Drop files anywhere on the page to add them. They are kept in this browser." }),
+            picosElement("p", { className: "small", textContent: "Drop files anywhere on the page to add them. "
+                + (picosStore.visiting ? "This machine is a visitor: save what you want to keep." : "They are kept in this browser.") }),
             list,
             picosElement("p", {},
                 picosElement("input", { type: "file", multiple: true, onchange: async e => {
@@ -173,7 +176,7 @@ const picosUI = {
                     await fill();
                 } }),
                 picosElement("button", { textContent: "Save all as one .tar", onclick: () => this.exportAll() }),
-                picosElement("button", { id: "b-lock", textContent: "Password...", onclick: () => { dialog.close(); this.password(); } })));
+                ...(picosStore.visiting ? [] : [picosElement("button", { id: "b-lock", textContent: "Password...", onclick: () => { dialog.close(); this.password(); } })])));
         const fill = async () => {
             const files = [...(await picosStore.list()).values()].filter(f => !f.dir);
             list.replaceChildren(...files.map(f => picosElement("li", {},
@@ -240,12 +243,14 @@ const picosUI = {
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     },
 
-    // One picture alone may be a game, or meant as a cover, so ask
+    // One picture alone may be a game, a frozen machine, or meant as a cover, so ask
     async dropped(files) {
         const [file] = files;
         if (files.length !== 1 || !picosPicture.isPicture(file) || document.querySelector("dialog")) return this.receive(files);
-        const game = await picosCartridge.read(new Uint8Array(await file.arrayBuffer()));
+        const bytes = new Uint8Array(await file.arrayBuffer()), game = await picosCartridge.read(bytes);
         if (game) return picosCartridge.ask(game, file);
+        const machine = window.PICOS_ID && await picosMachine.read(bytes);
+        if (machine) return picosMachine.ask(machine, file);
         return picosPicture.source ? picosPicture.panel(file) : this.receive(files);
     },
 
@@ -275,16 +280,21 @@ const picosUI = {
         this.download("picos-files.tar", picosTar([...(await picosStore.list()).values()].filter(f => !f.dir)));
     },
 
-    async freeze() {
-        picosNotice("Freezing...");
+    // Calls work(state) while the machine stands still
+    async paused(work) {
         const running = this.emulator.is_running();
         if (running) await this.emulator.stop();
         try {
-            await picosSnapshot.save(await this.emulator.save_state());
-            picosNotice("Frozen. PicOS will offer to continue from here next time.");
+            return await work(await this.emulator.save_state());
         } finally {
             if (running) this.emulator.run();
         }
+    },
+
+    async freeze() {
+        picosNotice("Freezing...");
+        await this.paused(state => picosSnapshot.save(state));
+        picosNotice("Frozen. PicOS will offer to continue from here next time.");
     },
 
     touchButtons() {
@@ -309,7 +319,7 @@ const picosUI = {
     },
 };
 
-// Asks whether to continue from the frozen machine. Resolves to its state, or null.
+// Asks whether to continue from the frozen machine. Resolves to what picosBoot takes, or null.
 async function picosOffer() {
     const info = await picosSnapshot.info().catch(() => null);
     if (!info) return null;

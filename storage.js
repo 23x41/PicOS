@@ -9,6 +9,7 @@ window.picosStore = {
     saved: new Map(), // path -> { dir, mode, data } as last stored by this tab
     timer: 0,
     busy: null,
+    visiting: false, // this tab runs someone else's machine: its /mnt is not ours, so nothing is kept
 
     request(r) {
         return new Promise((resolve, reject) => {
@@ -112,6 +113,7 @@ window.picosStore = {
     async save() {
         clearTimeout(this.timer);
         this.timer = 0;
+        if (this.visiting) return;
         while (this.busy) await this.busy;
         this.busy = this.write();
         try {
@@ -139,7 +141,8 @@ window.picosStore = {
 
     // All of `change` or nothing, and only while the lock is the one this tab knows:
     // another tab may have set a password since.
-    commit(stores, change) {
+    async commit(stores, change) {
+        if (this.visiting) throw new Error("this machine is a visitor, and nothing of it is kept in this browser");
         return new Promise((resolve, reject) => {
             const transaction = this.db.transaction([...stores, "lock"], "readwrite");
             const store = name => transaction.objectStore(name);
@@ -156,8 +159,8 @@ window.picosStore = {
 
 // The whole machine, frozen. Kept compressed, next to the files.
 const picosSnapshot = {
-    // A snapshot only fits the exact programs and memory size it was made with.
-    key() { return JSON.stringify([window.PICOS_ID, picosSettings.values.memory]); },
+    // A snapshot only goes on in the exact PicOS it was made with.
+    key: () => JSON.stringify(window.PICOS_ID),
     store(mode) { return picosStore.db.transaction("snapshot", mode).objectStore("snapshot"); },
     pipe: (data, stream) => new Response(new Blob([data]).stream().pipeThrough(stream)),
 
@@ -166,7 +169,7 @@ const picosSnapshot = {
         if (picosLock.key) data = await picosLock.seal(await data.arrayBuffer(), "snapshot");
         await picosStore.commit(["snapshot"], store => {
             store("snapshot").put(data, "data");
-            store("snapshot").put({ key: this.key(), time: Date.now() }, "info");
+            store("snapshot").put({ key: this.key(), memory: picosMachine.memory, time: Date.now() }, "info");
         });
     },
 
@@ -176,10 +179,12 @@ const picosSnapshot = {
         return info?.key === this.key() ? info : null;
     },
 
+    // As picosBoot takes it
     async load() {
+        const { memory } = await this.info();
         let data = await picosStore.request(this.store("readonly").get("data"));
         if (data.box) data = await picosLock.open(data, "snapshot");
-        return this.pipe(data, new DecompressionStream("gzip")).arrayBuffer();
+        return { memory, state: await this.pipe(data, new DecompressionStream("gzip")).arrayBuffer() };
     },
 
     clear() { return picosStore.request(this.store("readwrite").clear()); },

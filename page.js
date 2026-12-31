@@ -21,8 +21,12 @@ function picosNetwork(settings) {
     return { relay_url: relay, doh_server: "picos-relay" };
 }
 
+// `frozen` is { state, memory, visiting } of a machine to go on with. A visiting one came
+// from someone else, so it gets no network and never sees the files in this browser.
 function picosBoot(files, frozen) {
-    const settings = picosSettings.load();
+    const settings = { ...picosSettings.load(), ...(frozen && { memory: frozen.memory }), ...(frozen?.visiting && { network: "off" }) };
+    picosMachine.memory = settings.memory;
+    picosStore.visiting = Boolean(frozen?.visiting);
     const network = picosNetwork(settings);
     const script = document.createElement("script");
     script.textContent = new TextDecoder().decode(files["libv86.js"]);
@@ -55,7 +59,7 @@ function picosBoot(files, frozen) {
         cmdline: "tsc=reliable mitigations=off random.trust_cpu=on picos.net=" + (network ? settings.network : "off")
             + " picos.start=" + settings.start + " picos.tz=" + new Date().getTimezoneOffset(),
         net_device: { type: "ne2k", ...network },
-        ...(frozen && { initial_state: { buffer: frozen } }),
+        ...(frozen && { initial_state: { buffer: frozen.state } }),
         filesystem: {},
         autostart: false,
     });
@@ -68,7 +72,8 @@ function picosBoot(files, frozen) {
     }
     emulator.add_listener("emulator-loaded", async () => {
         try {
-            await picosStore.attach(emulator.fs9p);
+            if (frozen?.visiting) picosStore.fs = emulator.fs9p;
+            else await picosStore.attach(emulator.fs9p);
         } catch (e) {
             picosNotice("Files in /mnt will not be kept: " + e.message);
         }

@@ -143,8 +143,9 @@ async function picosMain() {
     // Linux keeps all its files in memory, and gives them at most half of it.
     if (files["extras.cpio.gz"]) picosSettings.least = 512;
     picosSettings.load();
-    await picosLock.ask().catch(e => { if (picosLock.info) throw e; }); // without storage, attach() says so
-    const frozen = await picosOffer();
+    const visitor = await picosMachine.arriving();
+    if (!visitor) await picosLock.ask().catch(e => { if (picosLock.info) throw e; }); // without storage, attach() says so
+    const frozen = visitor ?? await picosOffer();
     picosStatus(frozen ? "Continuing..." : "Starting Linux...");
     window.emulator = picosBoot(files, frozen);
 }

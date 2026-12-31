@@ -124,6 +124,10 @@ def check(name):
         assert d.execute_script("""return [...document.querySelectorAll('#touch button')].every(b => {
             const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; })"""), \
             "something covers the touch buttons"
+        d.set_window_size(500, 800)
+        assert d.execute_script("const r = document.querySelector('#bar').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth"), \
+            "the buttons do not fit a narrow screen"
+        d.set_window_size(1280, 900)
         type_line(d, "menu", "PicOS menu")
         touch(d, "\u2193")
         touch(d, "\u2193")

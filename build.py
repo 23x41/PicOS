@@ -58,6 +58,7 @@ SECTOR = 2048
 # need, then hides everything up to the page in a comment.
 HIDE = b"<meta charset=windows-1252><!--"
 SHOW = b"-->"
+TAG = rb"<[A-Za-z/!?]"  # what a browser takes for a tag
 
 
 def chunk(kind, data):
@@ -204,7 +205,7 @@ def newline_table(data):
 
 def page_template():
     """The page with everything but its data. It is in the ZIP too, for picture.js."""
-    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "lock.js", "ui.js", "picture.js", "cartridge.js", "secret.js", "page.js", "loader.js"))
+    script = "\n".join((ROOT / f).read_text() for f in ("storage.js", "lock.js", "ui.js", "picture.js", "cartridge.js", "secret.js", "machine.js", "page.js", "loader.js"))
     assert "</script" not in script and "<!--" not in script
     page = (ROOT / "page.html").read_text().rstrip("\n")
     page = page.replace("/*CSS*/", (ROOT / "page.css").read_text())
@@ -284,7 +285,7 @@ def make_gif():
 def assert_hidden(raw):
     """Nothing may end the comment early, or open a tag before it."""
     start = raw.index(HIDE)
-    assert not re.search(rb"<[A-Za-z/!?]", raw[:start]) and start + len(HIDE) < 1024
+    assert not re.search(TAG, raw[:start]) and start + len(HIDE) < 1024
     assert not re.search(rb"--!?>", raw[start + len(HIDE):]) and raw[start + len(HIDE)] not in b">-"
 
 
@@ -385,8 +386,12 @@ def build_iso(parts):
     data["newlines"] = newline_table(b"".join(h + b for h, b, _ in entries.values())
                                      + b"".join((ROOT / "vendor" / name).read_bytes() for name in ("bzimage-pc.bin", "efi.img")))
     size = -(-(len(SHOW) + len(render_page(data)) + 4096) // SECTOR) * SECTOR
-    stand_in = b"PicOS page goes here".ljust(size, b".")
-    disc = make_disc(stand_in)
+    # The partition table holds the disc's size, which may happen to look like a tag. Then take a larger one.
+    for size in range(size, size + 16 * SECTOR, SECTOR):
+        stand_in = b"PicOS page goes here".ljust(size, b".")
+        disc = make_disc(stand_in)
+        if not re.search(TAG, disc[:512]):
+            break
     at, after = split(disc, stand_in)
     assert not any(disc[512:512 + len(HIDE)]), "the boot sector is in the way"
     disc[512:512 + len(HIDE)] = HIDE
